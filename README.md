@@ -7,7 +7,7 @@
 > but I have not fully reviewed it. The patches are written to be _upstream-shaped_.
 >
 > **Self-reviewed, edited, upstream-ready** versions will be gradually submitted
-> to the LKML. See the section below on this.
+> to the LKML. See [the section below on this](https://github.com/jimmielin/xt2575-mainline-linux#upstreaming).
 
 Work-in-progress support for the Motorola moto pad 2026 (XT2575-4, Lenovo
 project `sycamore`, rebranded Lenovo Idea Tab / Tab K11 Gen 2) in mainline Linux.
@@ -17,7 +17,8 @@ The SoC is a MediaTek MT6835 (Dimensity 6300), which mainline does not support y
 Today Linux 7.4-rc1 plus about 290 patches boots Arch Linux ARM from the
 internal UFS storage into KDE Plasma 6, with display, GPU, touch, Wi-Fi,
 audio, battery charging and suspend working. The patches are being sent
-upstream gradually. Until they land, this repository and the kernel branch
+upstream gradually. Until they land (it will take several kernel version cycles,
+and some patches may never be merged), this repository and the kernel branch
 are the way to build it.
 
 **Feedback and comments, especially on hardware variants welcome**, feel free to
@@ -60,7 +61,7 @@ applied on top of `allnoconfig` (`mkimages.sh` does this). The board DT is
 | Input | Himax HX83102J touchscreen, power and volume-down keys, hall sensors, BMA530 accelerometer (auto-rotation), vibrator |
 | Audio | speakers, headphone jack with detection, built-in and headset microphones, through PipeWire |
 | Power | battery gauge, charging (SC89601D), s2idle suspend |
-| Wi-Fi | through MediaTek's out-of-tree drivers ([`connsys/`](connsys/)) |
+| Wi-Fi | through MediaTek's **out-of-tree drivers** ([`connsys/`](connsys/)) |
 | USB | device mode (serial console, network, mass storage) |
 
 | In progress or not done | |

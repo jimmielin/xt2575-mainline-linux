@@ -1,0 +1,28 @@
+From 89619086f32d0c2302f1cea1d4050cbe5bc44b3e Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:09 -0500
+Subject: [PATCH 130/287] dt-bindings: gpu: mali-bifrost: add MediaTek MT6835
+
+MT6835 has a two-core Mali-G57 (Valhall JM) with one power domain per core, integrated like MT8370's.
+---
+ Documentation/devicetree/bindings/gpu/arm,mali-bifrost.yaml | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/gpu/arm,mali-bifrost.yaml b/Documentation/devicetree/bindings/gpu/arm,mali-bifrost.yaml
+index ece2b637cd41..65171bff67ba 100644
+--- a/Documentation/devicetree/bindings/gpu/arm,mali-bifrost.yaml
++++ b/Documentation/devicetree/bindings/gpu/arm,mali-bifrost.yaml
+@@ -41,6 +41,10 @@ properties:
+               - mediatek,mt8195-mali
+           - const: mediatek,mt8192-mali
+           - const: arm,mali-valhall-jm # Mali Valhall GPU model/revision is fully discoverable
++      - items:
++          - const: mediatek,mt6835-mali
++          - const: mediatek,mt8370-mali
++          - const: arm,mali-valhall-jm
+       - items:
+           - enum:
+               - allwinner,sun55i-a523-mali
+-- 
+2.56.1
+

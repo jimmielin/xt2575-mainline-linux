@@ -1,0 +1,26 @@
+From c734f3aa98669f380c81265ddce065f8d6493a27 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:14 -0500
+Subject: [PATCH 233/287] arm64: configs: xt2575: enable the MT6835 audio front
+ end, MT6377 codec and sound card
+
+---
+ arch/arm64/configs/xt2575_bringup.config | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index 3548274714fa..19b8c34f4c5a 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -333,3 +333,8 @@ CONFIG_SOUND=y
+ CONFIG_SND=y
+ CONFIG_SND_SOC=y
+ CONFIG_SND_SOC_AW87390=y
++# The audio front end and its machine driver
++CONFIG_SND_SOC_MEDIATEK=y
++CONFIG_SND_SOC_MT6835=y
++CONFIG_SND_SOC_MT6835_MT6377=y
++CONFIG_SND_SOC_MT6377=y
+-- 
+2.56.1
+

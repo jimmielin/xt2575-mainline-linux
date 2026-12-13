@@ -1,0 +1,58 @@
+From 47a3e60ccdbda4e7b383a5864eb121449e7ca964 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:13 -0500
+Subject: [PATCH 214/287] soc: mediatek: mmsys: bypass the mux shadow registers
+ on MT6835
+
+The MT6835 mux selections are double-buffered and only take effect at
+the start of a frame, which never comes while the path is still
+unconnected. The bootloader sets the bypass, but it resets when the
+display power domain goes off. Set it before every connection.
+---
+ drivers/soc/mediatek/mtk-mmsys.c | 10 ++++++++++
+ drivers/soc/mediatek/mtk-mmsys.h |  1 +
+ 2 files changed, 11 insertions(+)
+
+diff --git a/drivers/soc/mediatek/mtk-mmsys.c b/drivers/soc/mediatek/mtk-mmsys.c
+index 3b59f986e104..c844b508243f 100644
+--- a/drivers/soc/mediatek/mtk-mmsys.c
++++ b/drivers/soc/mediatek/mtk-mmsys.c
+@@ -54,6 +54,7 @@ static const struct mtk_mmsys_driver_data mt6835_mmsys_driver_data = {
+ 	.clk_driver = "clk-mt6835-mm",
+ 	.routes = mmsys_mt6835_routing_table,
+ 	.num_routes = ARRAY_SIZE(mmsys_mt6835_routing_table),
++	.bypass_mux_shadow_reg = MT6835_MMSYS_BYPASS_MUX_SHADOW,
+ };
+ 
+ static const struct mtk_mmsys_driver_data mt6797_mmsys_driver_data = {
+@@ -197,6 +198,15 @@ void mtk_mmsys_ddp_connect(struct device *dev,
+ 	const struct mtk_mmsys_routes *routes = mmsys->data->routes;
+ 	int i;
+ 
++	/*
++	 * The mux selections are double-buffered and would only take effect
++	 * at the start of a frame, which never comes while the path is still
++	 * unconnected. The bypass resets with the power domain, so set it
++	 * again before every connection.
++	 */
++	if (mmsys->data->bypass_mux_shadow_reg)
++		writel_relaxed(1, mmsys->regs + mmsys->data->bypass_mux_shadow_reg);
++
+ 	for (i = 0; i < mmsys->data->num_routes; i++)
+ 		if (cur == routes[i].from_comp && next == routes[i].to_comp)
+ 			mtk_mmsys_update_bits(mmsys, routes[i].addr, routes[i].mask,
+diff --git a/drivers/soc/mediatek/mtk-mmsys.h b/drivers/soc/mediatek/mtk-mmsys.h
+index c51a5e334e29..bae109742f1e 100644
+--- a/drivers/soc/mediatek/mtk-mmsys.h
++++ b/drivers/soc/mediatek/mtk-mmsys.h
+@@ -146,6 +146,7 @@ struct mtk_mmsys_driver_data {
+ 	const u32 num_resets;
+ 	const bool is_vppsys;
+ 	const u8 vsync_len;
++	const u16 bypass_mux_shadow_reg;
+ };
+ 
+ /*
+-- 
+2.56.1
+

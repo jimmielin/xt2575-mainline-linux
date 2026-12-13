@@ -1,0 +1,49 @@
+From 67bedd56539c61604b763711db8835da41cf07bf Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Tue, 8 Dec 2026 14:12:44 -0500
+Subject: [PATCH 4/7] gen4m: treat NL80211_WPA_VERSION_3 (SAE) as RSN; SAE
+ joins were rejected with status 16
+
+---
+ gen4m/os/linux/gl_cfg80211.c | 10 +++++++++-
+ tools/wmt-init.c             |  3 +++
+ 2 files changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/gen4m/os/linux/gl_cfg80211.c b/gen4m/os/linux/gl_cfg80211.c
+index 789b08e..cec330c 100644
+--- a/gen4m/os/linux/gl_cfg80211.c
++++ b/gen4m/os/linux/gl_cfg80211.c
+@@ -1542,7 +1542,15 @@ int mtk_cfg80211_connect(struct wiphy *wiphy,
+ 
+ 	if (sme->crypto.wpa_versions & NL80211_WPA_VERSION_1)
+ 		prWpaInfo->u4WpaVersion = IW_AUTH_WPA_VERSION_WPA;
+-	else if (sme->crypto.wpa_versions & NL80211_WPA_VERSION_2)
++	/*
++	 * WPA3 (SAE) is RSN as far as this driver is concerned: the AKM
++	 * suite carries the difference. wpa_supplicant sends
++	 * NL80211_WPA_VERSION_3 for SAE to most drivers; treating it as
++	 * "disabled" dropped the AKM suites and every SAE join failed
++	 * (association rejected, status 16).
++	 */
++	else if (sme->crypto.wpa_versions &
++		 (NL80211_WPA_VERSION_2 | NL80211_WPA_VERSION_3))
+ 		prWpaInfo->u4WpaVersion = IW_AUTH_WPA_VERSION_WPA2;
+ 	else
+ 		prWpaInfo->u4WpaVersion = IW_AUTH_WPA_VERSION_DISABLED;
+diff --git a/tools/wmt-init.c b/tools/wmt-init.c
+index 009869e..1849492 100644
+--- a/tools/wmt-init.c
++++ b/tools/wmt-init.c
+@@ -63,6 +63,9 @@ int main(int argc, char **argv)
+ 	long chip, adie;
+ 	int fd, ret;
+ 
++	/* Line-buffered: the start-up script waits for these lines in a log. */
++	setvbuf(stdout, NULL, _IOLBF, 0);
++
+ 	fd = open_retry("/dev/wmtdetect", 10);
+ 	if (fd < 0)
+ 		return 1;
+-- 
+2.56.1
+

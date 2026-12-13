@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# /etc/profile for busybox ash in the XT2575 bring-up ramdisk.
+export PATH=/bin HOME=/ TERM=${TERM:-vt102}
+PS1='xt2575:$PWD# '
+
+# init (PID 1) handles no signals, so busybox's signal-based reboot and
+# poweroff do nothing; -f makes them call reboot(2) directly. A restart
+# lands in fastboot.
+alias reboot='reboot -f'
+alias poweroff='poweroff -f'
+
+# hold N: move init's restart deadline to N seconds from now.
+hold() {
+	local up
+	read up _ < /proc/uptime
+	up=$(( ${up%.*} + ${1:?seconds} ))
+	echo "$up" > /xt2575-hold && echo "restart at uptime $up s"
+}
+
+# ufs: load the UFS host drivers (they are modules so that a probe hang
+# during bring-up leaves this console running).
+ufs() {
+	local m
+	for m in ufshcd-core ufshcd-pltfrm ufs-mediatek; do
+		grep -q "^$(echo $m | tr - _) " /proc/modules ||
+			insmod /xt2575/modules/$m.ko || return
+	done
+}
+
+# pmic: load whichever PMIC drivers are modules (SPMI controller, MT6377
+# core, regulators, keys) and present in the ramdisk.
+pmic() {
+	local m
+	for m in spmi spmi-devres regmap-spmi spmi-mtk-pmif mt6377 mt6377-regulator mtk-pmic-keys; do
+		[ -f /xt2575/modules/$m.ko ] || continue
+		grep -q "^$(echo $m | tr - _) " /proc/modules ||
+			insmod /xt2575/modules/$m.ko || return
+	done
+}
+
+# part NAME: print the /dev node of the GPT partition called NAME.
+part() {
+	local u
+	u=$(grep -l "^PARTNAME=${1:?name}\$" /sys/class/block/*/uevent) &&
+		echo /dev/$(basename $(dirname $u))
+}
+
+# ums [DEV|off]: export block device DEV to the USB host through the
+# gadget's mass-storage LUN, or detach it ("off"); no argument shows it.
+# The host sees a removable disk whose medium appears and disappears.
+ums() {
+	local f=$(find /sys/devices/platform -path '*/gadget*/lun0/file' 2>/dev/null | head -1)
+	[ -n "$f" ] || { echo "ums: no lun0 in sysfs" >&2; return 1; }
+	case "$1" in
+	"") cat $f ;;
+	off) echo > $f ;;
+	*) [ -b "$1" ] || { echo "ums: $1 is not a block device" >&2; return 1; }
+	   echo "$1" > $f && echo "exported $1 ($(( $(cat /sys/class/block/${1#/dev/}/size) / 2048 )) MiB)" ;;
+	esac
+}
+
+# Kernel log lines arrive on this tty too; "dmesg -n 1" does not stop them
+# (they come from init's forwarder, not the console). Type "exit" to return
+# to init's command shell.

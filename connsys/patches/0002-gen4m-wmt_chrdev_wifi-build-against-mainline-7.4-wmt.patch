@@ -1,0 +1,1143 @@
+From 736aaaebb48351f26866a3539cb8210dbb6f8ec7 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Tue, 8 Dec 2026 13:23:53 -0500
+Subject: [PATCH 2/7] gen4m, wmt_chrdev_wifi build against mainline 7.4;
+ wmt-init helper
+
+---
+ .gitignore                              |   4 +
+ build-gen4m.sh                          |  13 ++
+ gen4m/{Makefile => Kbuild}              |   4 +-
+ gen4m/include/config.h                  |   5 +-
+ gen4m/os/linux/gl_cfg80211.c            |   8 +-
+ gen4m/os/linux/gl_init.c                |  41 +++---
+ gen4m/os/linux/gl_kal.c                 |  84 +++----------
+ gen4m/os/linux/gl_nan.c                 |   2 +-
+ gen4m/os/linux/gl_p2p.c                 |   2 +-
+ gen4m/os/linux/gl_p2p_cfg80211.c        |   8 +-
+ gen4m/os/linux/gl_p2p_kal.c             |   8 +-
+ gen4m/os/linux/hif/axi/axi.c            |   4 +-
+ gen4m/os/linux/include/gl_cfg80211_v7.h | 160 ++++++++++++++++++++++++
+ gen4m/os/linux/plat/mt6835/plat_priv.c  |  14 ++-
+ gen4m/source                            |   1 +
+ stubs/include/aee.h                     |  31 +++++
+ stubs/include/connsys_compat.h          |  24 ++++
+ stubs/include/pmic_lbat_service.h       |  38 ++++++
+ stubs/include/stdarg.h                  |   2 +
+ tools/wmt-init.c                        | 121 ++++++++++++++++++
+ wlan-adaptor/Kbuild                     |  79 ++----------
+ wlan-adaptor/Kbuild.vendor              |  69 ++++++++++
+ wlan-adaptor/wmt_cdev_wifi.c            |   2 +-
+ 23 files changed, 549 insertions(+), 175 deletions(-)
+ create mode 100755 build-gen4m.sh
+ rename gen4m/{Makefile => Kbuild} (99%)
+ create mode 100644 gen4m/os/linux/include/gl_cfg80211_v7.h
+ create mode 120000 gen4m/source
+ create mode 100644 stubs/include/aee.h
+ create mode 100644 stubs/include/pmic_lbat_service.h
+ create mode 100644 stubs/include/stdarg.h
+ create mode 100644 tools/wmt-init.c
+ create mode 100644 wlan-adaptor/Kbuild.vendor
+
+diff --git a/.gitignore b/.gitignore
+index 4242ca2..dc27325 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -8,3 +8,7 @@ Module.symvers
+ modules.order
+ .tmp_versions/
+ *.a
++faketop/
++# Not tracked: kbuild reads gen4m/Kbuild, and a local build once replaced
++# the vendor Makefile here with a kbuild stub holding absolute build paths.
++/gen4m/Makefile
+diff --git a/build-gen4m.sh b/build-gen4m.sh
+new file mode 100755
+index 0000000..845d3cc
+--- /dev/null
++++ b/build-gen4m.sh
+@@ -0,0 +1,13 @@
++#!/bin/bash
++# Build the gen4m Wi-Fi driver for MT6835 (SOC2_1X1, AXI, CONNAC 1.0) with the
++# options of the stock build (Android.mk: wlan_drv_gen4m_6835).
++P=$(cd "$(dirname "$0")" && pwd)
++make -C "$P/../build" ARCH=arm64 LLVM=1 M="$P/gen4m" \
++	TOP="$P/faketop" \
++	KBUILD_EXTRA_SYMBOLS="$P/wmt/Module.symvers $P/wlan-adaptor/Module.symvers" \
++	CONFIG_MTK_COMBO_WIFI_HIF=axi MODULE_NAME=wlan_drv_gen4m_6835 \
++	MTK_COMBO_CHIP=SOC2_1X1 WLAN_CHIP_ID=6835 MTK_ANDROID_WMT=y \
++	WIFI_IP_SET=1 MTK_ANDROID_EMI=y CONNAC_VER=1_0 MTK_WLAN_SERVICE=yes \
++	CONFIG_MTK_WIFI_MDDP_SUPPORT= CONFIG_MTK_WIFI_CCCI_SUPPORT= \
++	KCFLAGS="-include $P/stubs/include/connsys_compat.h -I$P/stubs/include -Wno-strict-prototypes -Wno-missing-prototypes -Wno-error -ferror-limit=0 -Wno-incompatible-pointer-types-discards-qualifiers" \
++	modules -j"$(nproc)" "$@"
+diff --git a/gen4m/Makefile b/gen4m/Kbuild
+similarity index 99%
+rename from gen4m/Makefile
+rename to gen4m/Kbuild
+index 7a75193..b3eba36 100644
+--- a/gen4m/Makefile
++++ b/gen4m/Kbuild
+@@ -138,7 +138,7 @@ ccflags-y += -DWLAN_INCLUDE_PROC
+ ccflags-y += -DCFG_SUPPORT_AGPS_ASSIST=0
+ ccflags-y += -DCFG_SUPPORT_TSF_USING_BOOTTIME=1
+ ccflags-y += -DARP_MONITER_ENABLE=1
+-ccflags-y += -Werror $(call cc-disable-warning, unused-but-set-variable)
++#ccflags-y += -Werror (disabled: vendor code vs newer clang) $(call cc-disable-warning, unused-but-set-variable)
+ #ccflags-y:=$(filter-out -U$(WLAN_CHIP_ID),$(ccflags-y))
+ #ccflags-y += -DLINUX -D$(WLAN_CHIP_ID)
+ #workaround: also needed for none LINUX system
+@@ -172,7 +172,7 @@ ccflags-y += -DCONFIG_MTK_WIFI_VHT80
+ ccflags-y += -DCFG_SUPPORT_ICS=0
+ ccflags-y += -DCFG_SUPPORT_PHY_ICS=0
+ ifneq ($(filter 6835, $(WLAN_CHIP_ID)),)
+-	CONFIG_RX_NAPI_THREADED=y
++	CONFIG_RX_NAPI_THREADED=n
+ 	ccflags-y += -DCFG_WLAN_LK_FWDL_SUPPORT=1
+ 	ccflags-y += -DCFG_WLAN_ATF_SUPPORT=0
+ endif
+diff --git a/gen4m/include/config.h b/gen4m/include/config.h
+index bed705e..4f97d6f 100644
+--- a/gen4m/include/config.h
++++ b/gen4m/include/config.h
+@@ -449,12 +449,13 @@
+  * the next functions in the receive stack do much less processing.
+  * The GRO feature could enhance "Rx" tput.
+  */
+-#define CFG_SUPPORT_RX_GRO                      1
++/* Off on mainline: the NAPI/GRO glue used removed napi internals. */
++#define CFG_SUPPORT_RX_GRO                      0
+ 
+ /* 0 : direct-GRO mode (without NAPI poll-callback)
+  * 1 : NAPI+GRO mode
+  */
+-#define CFG_SUPPORT_RX_NAPI                     1
++#define CFG_SUPPORT_RX_NAPI                     0
+ #if (CFG_SUPPORT_RX_GRO == 0) && (CFG_SUPPORT_RX_NAPI == 1)
+ #error "NAPI should based on GRO in gen4m"
+ #endif
+diff --git a/gen4m/os/linux/gl_cfg80211.c b/gen4m/os/linux/gl_cfg80211.c
+index f6d8834..b79c1da 100644
+--- a/gen4m/os/linux/gl_cfg80211.c
++++ b/gen4m/os/linux/gl_cfg80211.c
+@@ -2552,7 +2552,9 @@ int mtk_cfg80211_remain_on_channel(struct wiphy *wiphy,
+ 		if (!IS_BSS_INDEX_VALID(ucBssIndex))
+ 			return -EINVAL;
+ 
+-		*cookie = prGlueInfo->u8Cookie++;
++		/* cfg80211 now allocates the cookie and passes it in. */
++		if (!*cookie)
++			*cookie = prGlueInfo->u8Cookie++;
+ 
+ 		prMsgChnlReq = cnmMemAlloc(prGlueInfo->prAdapter,
+ 			   RAM_TYPE_MSG, sizeof(struct MSG_REMAIN_ON_CHANNEL));
+@@ -2719,7 +2721,9 @@ int _mtk_cfg80211_mgmt_tx(struct wiphy *wiphy,
+ 		WIPHY_PRIV(wiphy, prGlueInfo);
+ 		ASSERT(prGlueInfo);
+ 
+-		*cookie = prGlueInfo->u8Cookie++;
++		/* cfg80211 now allocates the cookie and passes it in. */
++		if (!*cookie)
++			*cookie = prGlueInfo->u8Cookie++;
+ #if CFG_SUPPORT_TX_MGMT_USE_DATAQ
+ 		u2MgmtTxMaxLen = prGlueInfo->prAdapter
+ 				->chip_info->cmd_max_pkt_size
+diff --git a/gen4m/os/linux/gl_init.c b/gen4m/os/linux/gl_init.c
+index 0911c0a..19a2ea7 100644
+--- a/gen4m/os/linux/gl_init.c
++++ b/gen4m/os/linux/gl_init.c
+@@ -948,27 +948,28 @@ static struct cfg80211_ops mtk_wlan_ops = {
+ #endif
+ };
+ #else /* CFG_ENABLE_UNIFY_WIPHY */
++#include "gl_cfg80211_v7.h"
+ static struct cfg80211_ops mtk_cfg_ops = {
+ 	.add_virtual_intf = mtk_cfg_add_iface,
+ 	.del_virtual_intf = mtk_cfg_del_iface,
+ 	.change_virtual_intf = mtk_cfg_change_iface,
+-	.add_key = mtk_cfg_add_key,
+-	.get_key = mtk_cfg_get_key,
+-	.del_key = mtk_cfg_del_key,
+-	.set_default_mgmt_key = mtk_cfg_set_default_mgmt_key,
+-	.set_default_key = mtk_cfg_set_default_key,
+-	.get_station = mtk_cfg_get_station,
++	.add_key = mtk_cfg_add_key_v7,
++	.get_key = mtk_cfg_get_key_v7,
++	.del_key = mtk_cfg_del_key_v7,
++	.set_default_mgmt_key = mtk_cfg_set_default_mgmt_key_v7,
++	.set_default_key = mtk_cfg_set_default_key_v7,
++	.get_station = mtk_cfg_get_station_v7,
+ #if CFG_SUPPORT_TDLS
+-	.change_station = mtk_cfg_change_station,
+-	.add_station = mtk_cfg_add_station,
++	.change_station = mtk_cfg_change_station_v7,
++	.add_station = mtk_cfg_add_station_v7,
+ 	.tdls_oper = mtk_cfg_tdls_oper,
+-	.tdls_mgmt = mtk_cfg_tdls_mgmt,
++	.tdls_mgmt = mtk_cfg_tdls_mgmt_v7,
+ #if CFG_SUPPORT_TDLS_OFFCHANNEL
+ 	.tdls_channel_switch = mtk_tdls_channel_switch,
+ 	.tdls_cancel_channel_switch = mtk_tdls_cancel_channel_switch,
+ #endif
+ #endif
+-	.del_station = mtk_cfg_del_station,	/* AP/P2P use this function */
++	.del_station = mtk_cfg_del_station_v7,	/* AP/P2P use this function */
+ 	.scan = mtk_cfg_scan,
+ #if KERNEL_VERSION(4, 5, 0) <= CFG80211_VERSION_CODE
+ 	.abort_scan = mtk_cfg_abort_scan,
+@@ -996,9 +997,9 @@ static struct cfg80211_ops mtk_cfg_ops = {
+ 	.assoc = mtk_cfg_assoc,
+ 
+ 	/* Action Frame TX/RX */
+-	.remain_on_channel = mtk_cfg_remain_on_channel,
++	.remain_on_channel = mtk_cfg_remain_on_channel_v7,
+ 	.cancel_remain_on_channel = mtk_cfg_cancel_remain_on_channel,
+-	.mgmt_tx = mtk_cfg_mgmt_tx,
++	.mgmt_tx = mtk_cfg_mgmt_tx_v7,
+ 	/* .mgmt_tx_cancel_wait        = mtk_cfg80211_mgmt_tx_cancel_wait, */
+ #if KERNEL_VERSION(5, 8, 0) > CFG80211_VERSION_CODE
+ 	.mgmt_frame_register = mtk_cfg_mgmt_frame_register,
+@@ -1012,7 +1013,7 @@ static struct cfg80211_ops mtk_cfg_ops = {
+ #endif
+ 
+ #if (CFG_SUPPORT_DFS_MASTER == 1)
+-	.start_radar_detection = mtk_cfg_start_radar_detection,
++	.start_radar_detection = mtk_cfg_start_radar_detection_v7,
+ #if KERNEL_VERSION(3, 13, 0) <= CFG80211_VERSION_CODE
+ 	.channel_switch = mtk_cfg_channel_switch,
+ #endif
+@@ -1024,12 +1025,12 @@ static struct cfg80211_ops mtk_cfg_ops = {
+ 	.deauth = mtk_cfg_deauth,
+ 	.disassoc = mtk_cfg_disassoc,
+ 	.start_ap = mtk_cfg_start_ap,
+-	.change_beacon = mtk_cfg_change_beacon,
+-	.stop_ap = mtk_cfg_stop_ap,
+-	.set_wiphy_params = mtk_cfg_set_wiphy_params,
+-	.set_bitrate_mask = mtk_cfg_set_bitrate_mask,
+-	.set_tx_power = mtk_cfg_set_txpower,
+-	.get_tx_power = mtk_cfg_get_txpower,
++	.change_beacon = mtk_cfg_change_beacon_v7,
++	.stop_ap = mtk_cfg_stop_ap_v7,
++	.set_wiphy_params = mtk_cfg_set_wiphy_params_v7,
++	.set_bitrate_mask = mtk_cfg_set_bitrate_mask_v7,
++	.set_tx_power = mtk_cfg_set_txpower_v7,
++	.get_tx_power = mtk_cfg_get_txpower_v7,
+ #endif
+ 	.update_ft_ies = mtk_cfg80211_update_ft_ies,
+ #ifdef CFG_SUPPORT_SNIFFER_RADIOTAP
+@@ -3356,7 +3357,7 @@ const struct net_device_ops wlan_netdev_ops = {
+ 	.ndo_stop = wlanStop,
+ 	.ndo_set_rx_mode = wlanSetMulticastList,
+ 	.ndo_get_stats = wlanGetStats,
+-	.ndo_do_ioctl = wlanDoIOCTL,
++	/* .ndo_do_ioctl (private ioctls) no longer exists */
+ #if KERNEL_VERSION(5, 15, 0) <= CFG80211_VERSION_CODE
+ 	.ndo_siocdevprivate = wlanDoPrivIOCTL,
+ #endif
+diff --git a/gen4m/os/linux/gl_kal.c b/gen4m/os/linux/gl_kal.c
+index a0cd25c..25d63a7 100644
+--- a/gen4m/os/linux/gl_kal.c
++++ b/gen4m/os/linux/gl_kal.c
+@@ -2466,7 +2466,7 @@ kalIndicateStatusAndComplete(struct GLUE_INFO
+ 				rRoamInfo.links[ucLinkIdx].bss = bss;
+ 				rRoamInfo.links[ucLinkIdx].channel = prChannel;
+ #else
+-				rRoamInfo.bss = bss;
++				rRoamInfo.links[0].bss = bss;
+ #endif
+ 				rRoamInfo.req_ie = prConnSettings->aucReqIe;
+ 				rRoamInfo.req_ie_len =
+@@ -2488,7 +2488,7 @@ kalIndicateStatusAndComplete(struct GLUE_INFO
+ #else
+ 				if (ucAuthorized)
+ 					cfg80211_port_authorized(prDevHandler,
+-						arBssid, GFP_KERNEL);
++						arBssid, NULL, 0, GFP_KERNEL);
+ #endif
+ #else
+ 				if (ucAuthorized)
+@@ -6010,10 +6010,12 @@ uint32_t kalScheduleFlushRxBaEntry(struct GLUE_INFO *prGlueInfo)
+ {
+ 	uint32_t rc = WLAN_STATUS_NOT_ACCEPTED;
+ 
++#if CFG_SUPPORT_RX_NAPI
+ 	if (HAL_IS_RX_DIRECT(prGlueInfo->prAdapter)) {
+ 		kal_napi_schedule(&prGlueInfo->napi);
+ 		rc = WLAN_STATUS_SUCCESS;
+ 	}
++#endif
+ 
+ 	return rc;
+ }
+@@ -9770,10 +9772,10 @@ static uint32_t kalPerMonUpdate(struct ADAPTER *prAdapter)
+ 				"[%llu:%llu:%llu:%llu]",
+ 				(unsigned long long) ndev->stats.tx_dropped,
+ 				(unsigned long long)
+-					atomic_long_read(&ndev->tx_dropped),
++					0ULL,
+ 				(unsigned long long) ndev->stats.rx_dropped,
+ 				(unsigned long long)
+-					atomic_long_read(&ndev->rx_dropped));
++					0ULL);
+ 		}
+ 		GLUE_RELEASE_SPIN_LOCK(glue, SPIN_LOCK_NET_DEV);
+ 	}
+@@ -9945,7 +9947,11 @@ static uint32_t kalPerMonUpdate(struct ADAPTER *prAdapter)
+ 		RX_GET_CNT(&prAdapter->rRxCtrl, RX_NAPI_FIFO_FULL_COUNT),
+ 		RX_GET_CNT(&prAdapter->rRxCtrl, RX_NAPI_FIFO_ABNORMAL_COUNT),
+ 		RX_GET_CNT(&prAdapter->rRxCtrl, RX_NAPI_FIFO_ABN_FULL_COUNT),
++#if CFG_SUPPORT_RX_NAPI
+ 		skb_queue_len(&glue->rRxNapiSkbQ),
++#else
++		0U,
++#endif
+ #if (CFG_SUPPORT_HOST_OFFLOAD == 1)
+ 		prAdapter->rWifiVar.fgEnableRro,
+ 		RX_RRO_GET_CNT(&prAdapter->rRxCtrl, RRO_STEP_ONE),
+@@ -10591,66 +10597,14 @@ uint32_t __weak kalGetBigCpuMask(void)
+ }
+ 
+ /* mimic store_rps_map as net-sysfs.c does */
+-int wlan_set_rps_map(struct netdev_rx_queue *queue, unsigned long rps_value)
++/*
++ * The driver used to rewrite the RPS map of its RX queues directly; those
++ * networking internals are private now. RPS stays as configured from
++ * userspace (/sys/class/net/<if>/queues/rx-N/rps_cpus).
++ */
++int wlan_set_rps_map(void *queue, unsigned long rps_value)
+ {
+-#if KERNEL_VERSION(4, 14, 0) <= CFG80211_VERSION_CODE
+-	struct rps_map *old_map, *map;
+-	cpumask_var_t mask;
+-	int cpu, i;
+-	static DEFINE_MUTEX(rps_map_mutex);
+-
+-	if (!alloc_cpumask_var(&mask, GFP_KERNEL))
+-		return -ENOMEM;
+-
+-	*cpumask_bits(mask) = rps_value;
+-	map = kzalloc(max_t(unsigned int,
+-			RPS_MAP_SIZE(cpumask_weight(mask)), L1_CACHE_BYTES),
+-			GFP_KERNEL);
+-	if (!map) {
+-		free_cpumask_var(mask);
+-		return -ENOMEM;
+-	}
+-
+-	i = 0;
+-	for_each_cpu_and(cpu, mask, cpu_online_mask)
+-		map->cpus[i++] = cpu;
+-
+-	if (i) {
+-		map->len = i;
+-	} else {
+-		kfree(map);
+-		map = NULL;
+-		DBGLOG(RX, WARN, "Empty RPS bits, rps=0x%02x; cpu=0x%02x\n",
+-			rps_value, cpu_online_mask->bits[0]);
+-		return -EINVAL;
+-	}
+-
+-	mutex_lock(&rps_map_mutex);
+-	old_map = rcu_dereference_protected(queue->rps_map,
+-				mutex_is_locked(&rps_map_mutex));
+-	rcu_assign_pointer(queue->rps_map, map);
+-	if (map)
+-#if KERNEL_VERSION(5, 4, 0) <= LINUX_VERSION_CODE
+-		static_branch_inc(&rps_needed);
+-#else
+-		static_key_slow_inc(&rps_needed);
+-#endif
+-	if (old_map)
+-#if KERNEL_VERSION(5, 4, 0) <= LINUX_VERSION_CODE
+-		static_branch_dec(&rps_needed);
+-#else
+-		static_key_slow_dec(&rps_needed);
+-#endif
+-	mutex_unlock(&rps_map_mutex);
+-
+-	if (old_map)
+-		kfree_rcu(old_map, rcu);
+-	free_cpumask_var(mask);
+-
+-	return 0;
+-#else
+ 	return 0;
+-#endif
+ }
+ 
+ void kalSetRpsMap(struct GLUE_INFO *glue, unsigned long value)
+@@ -10662,7 +10616,7 @@ void kalSetRpsMap(struct GLUE_INFO *glue, unsigned long value)
+ 		dev = wlanGetNetDev(glue, i);
+ 		if (dev) {
+ 			for (j = 0; j < dev->real_num_rx_queues; ++j)
+-				wlan_set_rps_map(&dev->_rx[j], value);
++				wlan_set_rps_map(NULL, value);
+ 		}
+ 	}
+ }
+@@ -10847,7 +10801,7 @@ void kalIndicateChannelSwitch(struct GLUE_INFO *prGlueInfo,
+ 	cfg80211_ch_switch_notify(prDevHandler, &chandef, linkIdx);
+ #endif
+ #else
+-	cfg80211_ch_switch_notify(prDevHandler, &chandef);
++	cfg80211_ch_switch_notify(prDevHandler, &chandef, 0);
+ #endif
+ 	/* Check SAP channel */
+ 	p2pFuncSwitchSapChannel(prGlueInfo->prAdapter);
+@@ -12421,7 +12375,7 @@ void kalSetThreadSchPolicyPriority(struct GLUE_INFO *prGlueInfo)
+ }
+ 
+ #if KERNEL_VERSION(5, 4, 0) <= CFG80211_VERSION_CODE
+-MODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);
++MODULE_IMPORT_NS("VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver");
+ #endif
+ 
+ #if CFG_SUPPORT_RX_GRO
+diff --git a/gen4m/os/linux/gl_nan.c b/gen4m/os/linux/gl_nan.c
+index facaada..6de3b12 100644
+--- a/gen4m/os/linux/gl_nan.c
++++ b/gen4m/os/linux/gl_nan.c
+@@ -163,7 +163,7 @@ const struct net_device_ops nan_netdev_ops = {
+ 	.ndo_stop = nanStop,
+ 	.ndo_set_rx_mode = nanSetMulticastList,
+ 	.ndo_get_stats = nanGetStats,
+-	.ndo_do_ioctl = nanDoIOCTL,
++	/* .ndo_do_ioctl = nanDoIOCTL: private ioctls no longer exist */
+ #if KERNEL_VERSION(5, 15, 0) <= CFG80211_VERSION_CODE
+ 	.ndo_siocdevprivate = nanDoPrivIOCTL,
+ #endif
+diff --git a/gen4m/os/linux/gl_p2p.c b/gen4m/os/linux/gl_p2p.c
+index c9909d7..402d290 100644
+--- a/gen4m/os/linux/gl_p2p.c
++++ b/gen4m/os/linux/gl_p2p.c
+@@ -568,7 +568,7 @@ const struct net_device_ops p2p_netdev_ops = {
+ 	.ndo_set_mac_address = p2pSetMACAddress,
+ 	.ndo_set_rx_mode = p2pSetMulticastList,
+ 	.ndo_get_stats = p2pGetStats,
+-	.ndo_do_ioctl = p2pDoIOCTL,
++	/* .ndo_do_ioctl = p2pDoIOCTL: private ioctls no longer exist */
+ #if KERNEL_VERSION(5, 15, 0) <= CFG80211_VERSION_CODE
+ 	.ndo_siocdevprivate = p2pDoPrivIOCTL,
+ #endif
+diff --git a/gen4m/os/linux/gl_p2p_cfg80211.c b/gen4m/os/linux/gl_p2p_cfg80211.c
+index e2c2eb5..c61491a 100644
+--- a/gen4m/os/linux/gl_p2p_cfg80211.c
++++ b/gen4m/os/linux/gl_p2p_cfg80211.c
+@@ -2538,7 +2538,9 @@ int mtk_p2p_cfg80211_remain_on_channel(struct wiphy *wiphy,
+ 
+ 		prGlueP2pDevInfo = prGlueInfo->prP2PDevInfo;
+ 
+-		*cookie = prGlueP2pDevInfo->u8Cookie++;
++		/* cfg80211 now allocates the cookie and passes it in. */
++		if (!*cookie)
++			*cookie = prGlueP2pDevInfo->u8Cookie++;
+ 
+ 		prMsgChnlReq = cnmMemAlloc(prGlueInfo->prAdapter,
+ 			RAM_TYPE_MSG, sizeof(struct MSG_P2P_CHNL_REQUEST));
+@@ -2674,7 +2676,9 @@ int _mtk_p2p_cfg80211_mgmt_tx(struct wiphy *wiphy,
+ 			}
+ 		}
+ 
+-		*cookie = prGlueInfo->prP2PDevInfo->u8Cookie++;
++		/* cfg80211 now allocates the cookie and passes it in. */
++		if (!*cookie)
++			*cookie = prGlueInfo->prP2PDevInfo->u8Cookie++;
+ 
+ 		prMsgTxReq = cnmMemAlloc(prGlueInfo->prAdapter,
+ 				RAM_TYPE_MSG,
+diff --git a/gen4m/os/linux/gl_p2p_kal.c b/gen4m/os/linux/gl_p2p_kal.c
+index a3bfcbd..1d83363 100644
+--- a/gen4m/os/linux/gl_p2p_kal.c
++++ b/gen4m/os/linux/gl_p2p_kal.c
+@@ -1687,7 +1687,7 @@ kalP2PGOStationUpdate(struct GLUE_INFO *prGlueInfo,
+ 			rStationInfo.assoc_req_ies_len =
+ 				prCliStaRec->u2AssocReqIeLen;
+ 
+-			cfg80211_new_sta(prP2pGlueInfo->aprRoleHandler,
++			cfg80211_new_sta(prP2pGlueInfo->aprRoleHandler->ieee80211_ptr,
+ 				/* struct net_device * dev, */
+ 				aucBssid,
+ 				&rStationInfo, GFP_KERNEL);
+@@ -1702,7 +1702,7 @@ kalP2PGOStationUpdate(struct GLUE_INFO *prGlueInfo,
+ 				if (prCliStaRec->fgIsConnected == FALSE)
+ 					break;
+ 				prCliStaRec->fgIsConnected = FALSE;
+-				cfg80211_del_sta(prP2pGlueInfo->aprRoleHandler,
++				cfg80211_del_sta(prP2pGlueInfo->aprRoleHandler->ieee80211_ptr,
+ 					/* struct net_device * dev, */
+ 					aucBssid, GFP_KERNEL);
+ 			}
+@@ -2623,7 +2623,7 @@ void kalP2pIndicateChnlSwitchStarted(struct ADAPTER *prAdapter,
+ 
+ #if (KERNEL_VERSION(6, 3, 0) <= CFG80211_VERSION_CODE)
+ 	cfg80211_ch_switch_started_notify(prNetdevice, &chandef,
+-				  ucLinkIdx, ucCsaCount, fgQuiet, 0);
++				  ucLinkIdx, ucCsaCount, fgQuiet);
+ #elif (KERNEL_VERSION(6, 1, 0) <= CFG80211_VERSION_CODE) || \
+ 	(CFG_ADVANCED_80211_MLO == 1)
+ 	cfg80211_ch_switch_started_notify(prNetdevice, &chandef,
+@@ -2791,7 +2791,7 @@ void kalP2pIndicateChnlSwitch(struct ADAPTER *prAdapter,
+ 		linkIdx, 0);
+ #endif
+ #else
+-	cfg80211_ch_switch_notify(prNetdevice, &chandef);
++	cfg80211_ch_switch_notify(prNetdevice, &chandef, 0);
+ #endif
+ 	netif_carrier_on(prNetdevice);
+ 	netif_tx_start_all_queues(prNetdevice);
+diff --git a/gen4m/os/linux/hif/axi/axi.c b/gen4m/os/linux/hif/axi/axi.c
+index 5867ed2..354e95f 100644
+--- a/gen4m/os/linux/hif/axi/axi.c
++++ b/gen4m/os/linux/hif/axi/axi.c
+@@ -479,7 +479,7 @@ exit:
+ 	return ret;
+ }
+ 
+-static int mtk_axi_remove(struct platform_device *pdev)
++static void mtk_axi_remove(struct platform_device *pdev)
+ {
+ 	struct mt66xx_hif_driver_data *prDriverData =
+ 		platform_get_drvdata(pdev);
+@@ -489,7 +489,7 @@ static int mtk_axi_remove(struct platform_device *pdev)
+ 	halFreeHifMem(pdev);
+ 	emi_mem_uninit(prChipInfo, pdev);
+ 	platform_set_drvdata(pdev, NULL);
+-	return 0;
++	return;
+ }
+ 
+ static int mtk_axi_suspend(struct platform_device *pdev,
+diff --git a/gen4m/os/linux/include/gl_cfg80211_v7.h b/gen4m/os/linux/include/gl_cfg80211_v7.h
+new file mode 100644
+index 0000000..f2235d6
+--- /dev/null
++++ b/gen4m/os/linux/include/gl_cfg80211_v7.h
+@@ -0,0 +1,160 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Adapters from the cfg80211_ops callback signatures of current mainline
++ * kernels to the driver's older ones: MLO link_id and multi-radio radio_idx
++ * arguments (single-link, single-radio hardware: ignored), key type instead
++ * of the "pairwise" flag, station callbacks on a wireless_dev instead of a
++ * net_device, cfg80211_ap_update for beacon changes, and cookies allocated
++ * by cfg80211 for remain-on-channel and management TX (passed into the
++ * driver, which keeps a non-zero cookie it is given).
++ */
++#ifndef _GL_CFG80211_V7_H
++#define _GL_CFG80211_V7_H
++
++static int mtk_cfg_add_key_v7(struct wiphy *wiphy, struct wireless_dev *wdev,
++	int link_id, u8 key_index, enum nl80211_key_type type,
++	const u8 *mac_addr, struct key_params *params)
++{
++	return mtk_cfg_add_key(wiphy, wdev->netdev, key_index,
++			       type == NL80211_KEYTYPE_PAIRWISE, mac_addr,
++			       params);
++}
++
++static int mtk_cfg_get_key_v7(struct wiphy *wiphy, struct wireless_dev *wdev,
++	int link_id, u8 key_index, enum nl80211_key_type type,
++	const u8 *mac_addr, void *cookie,
++	void (*callback)(void *cookie, struct key_params *))
++{
++	return mtk_cfg_get_key(wiphy, wdev->netdev, key_index,
++			       type == NL80211_KEYTYPE_PAIRWISE, mac_addr,
++			       cookie, callback);
++}
++
++static int mtk_cfg_del_key_v7(struct wiphy *wiphy, struct wireless_dev *wdev,
++	int link_id, u8 key_index, enum nl80211_key_type type,
++	const u8 *mac_addr)
++{
++	return mtk_cfg_del_key(wiphy, wdev->netdev, key_index,
++			       type == NL80211_KEYTYPE_PAIRWISE, mac_addr);
++}
++
++static int mtk_cfg_set_default_mgmt_key_v7(struct wiphy *wiphy,
++	struct wireless_dev *wdev, int link_id, u8 key_index)
++{
++	return mtk_cfg_set_default_mgmt_key(wiphy, wdev->netdev, key_index);
++}
++
++static int mtk_cfg_set_default_key_v7(struct wiphy *wiphy,
++	struct net_device *netdev, int link_id, u8 key_index, bool unicast,
++	bool multicast)
++{
++	return mtk_cfg_set_default_key(wiphy, netdev, key_index, unicast,
++				       multicast);
++}
++
++static int mtk_cfg_get_station_v7(struct wiphy *wiphy,
++	struct wireless_dev *wdev, const u8 *mac, struct station_info *sinfo)
++{
++	return mtk_cfg_get_station(wiphy, wdev->netdev, mac, sinfo);
++}
++
++#if CFG_SUPPORT_TDLS
++static int mtk_cfg_change_station_v7(struct wiphy *wiphy,
++	struct wireless_dev *wdev, const u8 *mac,
++	struct station_parameters *params)
++{
++	return mtk_cfg_change_station(wiphy, wdev->netdev, mac, params);
++}
++
++static int mtk_cfg_add_station_v7(struct wiphy *wiphy,
++	struct wireless_dev *wdev, const u8 *mac,
++	struct station_parameters *params)
++{
++	return mtk_cfg_add_station(wiphy, wdev->netdev, mac, params);
++}
++
++static int mtk_cfg_tdls_mgmt_v7(struct wiphy *wiphy, struct net_device *dev,
++	const u8 *peer, int link_id, u8 action_code, u8 dialog_token,
++	u16 status_code, u32 peer_capability, bool initiator, const u8 *buf,
++	size_t len)
++{
++	return mtk_cfg_tdls_mgmt(wiphy, dev, peer, action_code, dialog_token,
++				 status_code, peer_capability, initiator, buf,
++				 len);
++}
++#endif
++
++static int mtk_cfg_del_station_v7(struct wiphy *wiphy,
++	struct wireless_dev *wdev, struct station_del_parameters *params)
++{
++	return mtk_cfg_del_station(wiphy, wdev->netdev, params);
++}
++
++static int mtk_cfg_remain_on_channel_v7(struct wiphy *wiphy,
++	struct wireless_dev *wdev, struct ieee80211_channel *chan,
++	unsigned int duration, u64 cookie, const u8 *rx_addr)
++{
++	u64 c = cookie;
++
++	return mtk_cfg_remain_on_channel(wiphy, wdev, chan, duration, &c);
++}
++
++static int mtk_cfg_mgmt_tx_v7(struct wiphy *wiphy, struct wireless_dev *wdev,
++	struct cfg80211_mgmt_tx_params *params, u64 cookie)
++{
++	u64 c = cookie;
++
++	return mtk_cfg_mgmt_tx(wiphy, wdev, params, &c);
++}
++
++#if (CFG_SUPPORT_DFS_MASTER == 1)
++static int mtk_cfg_start_radar_detection_v7(struct wiphy *wiphy,
++	struct net_device *dev, struct cfg80211_chan_def *chandef,
++	u32 cac_time_ms, int link_id)
++{
++	return mtk_cfg_start_radar_detection(wiphy, dev, chandef, cac_time_ms);
++}
++#endif
++
++#if (CFG_ENABLE_WIFI_DIRECT_CFG_80211 != 0)
++static int mtk_cfg_change_beacon_v7(struct wiphy *wiphy,
++	struct net_device *dev, struct cfg80211_ap_update *info)
++{
++	return mtk_cfg_change_beacon(wiphy, dev, &info->beacon);
++}
++
++static int mtk_cfg_stop_ap_v7(struct wiphy *wiphy, struct net_device *dev,
++	unsigned int link_id)
++{
++	return mtk_cfg_stop_ap(wiphy, dev);
++}
++
++static int mtk_cfg_set_wiphy_params_v7(struct wiphy *wiphy, int radio_idx,
++	u32 changed)
++{
++	return mtk_cfg_set_wiphy_params(wiphy, changed);
++}
++
++static int mtk_cfg_set_bitrate_mask_v7(struct wiphy *wiphy,
++	struct net_device *dev, unsigned int link_id, const u8 *peer,
++	const struct cfg80211_bitrate_mask *mask)
++{
++	return mtk_cfg_set_bitrate_mask(wiphy, dev, peer, mask);
++}
++
++static int mtk_cfg_set_txpower_v7(struct wiphy *wiphy,
++	struct wireless_dev *wdev, int radio_idx,
++	enum nl80211_tx_power_setting type, int mbm)
++{
++	return mtk_cfg_set_txpower(wiphy, wdev, type, mbm);
++}
++
++static int mtk_cfg_get_txpower_v7(struct wiphy *wiphy,
++	struct wireless_dev *wdev, int radio_idx, unsigned int link_id,
++	int *dbm)
++{
++	return mtk_cfg_get_txpower(wiphy, wdev, dbm);
++}
++#endif
++
++#endif
+diff --git a/gen4m/os/linux/plat/mt6835/plat_priv.c b/gen4m/os/linux/plat/mt6835/plat_priv.c
+index 0fb061b..0ded3f1 100644
+--- a/gen4m/os/linux/plat/mt6835/plat_priv.c
++++ b/gen4m/os/linux/plat/mt6835/plat_priv.c
+@@ -99,15 +99,17 @@ void kalSetTaskUtilMinPct(int pid, unsigned int min)
+ 	}
+ 
+ 	/* get task_struct */
+-	rcu_read_lock();
+-	p = find_task_by_vpid(pid);
+-	if (likely(p))
+-		get_task_struct(p);
+-	rcu_read_unlock();
++	/* find_task_by_vpid() is not exported; take a reference by PID. */
++	{
++		struct pid *spid = find_get_pid(pid);
++
++		p = get_pid_task(spid, PIDTYPE_PID);
++		put_pid(spid);
++	}
+ 
+ 	/* sched_setattr */
+ 	if (likely(p)) {
+-		ret = sched_setattr(p, &attr);
++		ret = sched_setattr_nocheck(p, &attr);
+ 		put_task_struct(p);
+ 	}
+ }
+diff --git a/gen4m/source b/gen4m/source
+new file mode 120000
+index 0000000..945c9b4
+--- /dev/null
++++ b/gen4m/source
+@@ -0,0 +1 @@
++.
+\ No newline at end of file
+diff --git a/stubs/include/aee.h b/stubs/include/aee.h
+new file mode 100644
+index 0000000..eafa84b
+--- /dev/null
++++ b/stubs/include/aee.h
+@@ -0,0 +1,31 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * MediaTek's AEE exception reporter is not on mainline: reports become a
++ * kernel warning with the module name and message.
++ */
++#ifndef CONNSYS_AEE_STUB_H
++#define CONNSYS_AEE_STUB_H
++#include <linux/printk.h>
++
++#define DB_OPT_DEFAULT			0
++#define DB_OPT_FTRACE			0
++#define DB_OPT_DUMP_DISPLAY		0
++#define DB_OPT_NE_JBT_TRACES		0
++#define DB_OPT_PROCESS_COREDUMP		0
++#define DB_OPT_PROC_MEM			0
++#define DB_OPT_DUMPSYS_ACTIVITY		0
++#define DB_OPT_LOW_MEMORY_KILLER	0
++#define DB_OPT_PID_MEMORY_INFO		0
++#define DB_OPT_VM_TRACES		0
++#define DB_OPT_WCN_ISSUE_INFO		0
++#define DB_OPT_FTRACE			0
++
++#define aee_kernel_exception(module, msg...) \
++	pr_warn("aee exception [%s]: %s\n", module, "see log")
++#define aee_kernel_warning(module, msg...) \
++	pr_warn("aee warning [%s]\n", module)
++#define aee_kernel_exception_api(file, line, db_opt, module, msg...) \
++	pr_warn("aee exception [%s] %s:%d\n", module, file, line)
++#define aee_kernel_warning_api(file, line, db_opt, module, msg...) \
++	pr_warn("aee warning [%s] %s:%d\n", module, file, line)
++#endif
+diff --git a/stubs/include/connsys_compat.h b/stubs/include/connsys_compat.h
+index 2de9cd3..d38d28f 100644
+--- a/stubs/include/connsys_compat.h
++++ b/stubs/include/connsys_compat.h
+@@ -34,10 +34,34 @@ static inline char *connsys_strncpy(char *dst, const char *src, size_t n)
+ /* alarm_start_relative() folded into alarm_start_timer(). */
+ #define alarm_start_relative(a, k) alarm_start_timer(a, k, true)
+ 
++#include <linux/sched/clock.h>
++
++/* strlcpy() was removed; same return value (length of src). */
++static inline size_t connsys_strlcpy(char *dst, const char *src, size_t size)
++{
++	size_t len = strlen(src);
++
++	if (size) {
++		size_t n = len >= size ? size - 1 : len;
++
++		memcpy(dst, src, n);
++		dst[n] = '\0';
++	}
++	return len;
++}
++#define strlcpy connsys_strlcpy
++
++/* netif_rx() is callable from any context now; netif_rx_ni() is gone. */
++#define netif_rx_ni(skb) netif_rx(skb)
++
+ #endif
+ 
+ #include <linux/alarmtimer.h>
+ /* alarm_start_relative() folded into alarm_start_timer(). */
+ #define alarm_start_relative(a, k) alarm_start_timer(a, k, true)
+ 
++
++/* netif_rx() is callable from any context now; netif_rx_ni() is gone. */
++#define netif_rx_ni(skb) netif_rx(skb)
++
+ #endif
+diff --git a/stubs/include/pmic_lbat_service.h b/stubs/include/pmic_lbat_service.h
+new file mode 100644
+index 0000000..43dcbca
+--- /dev/null
++++ b/stubs/include/pmic_lbat_service.h
+@@ -0,0 +1,38 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * MediaTek's PMIC low-battery threshold service is not on mainline. The Wi-Fi
++ * driver uses it to back off TX power at low battery voltage; registration
++ * fails cleanly here, so TX power stays at its normal value.
++ */
++#ifndef __MTK_LBAT_SERVICE_H__
++#define __MTK_LBAT_SERVICE_H__
++#include <linux/err.h>
++
++struct lbat_user;
++
++static inline struct lbat_user *lbat_user_register(const char *name,
++		unsigned int hv_thd_volt, unsigned int lv1_thd_volt,
++		unsigned int lv2_thd_volt, void (*callback)(unsigned int thd_volt))
++{
++	return ERR_PTR(-ENODEV);
++}
++
++static inline struct lbat_user *lbat_user_register_ext(const char *name,
++		unsigned int *thd_volt_arr, unsigned int thd_volt_size,
++		void (*callback)(unsigned int thd_volt))
++{
++	return ERR_PTR(-ENODEV);
++}
++
++static inline int lbat_user_modify_thd(struct lbat_user *user,
++		unsigned int hv_thd_volt, unsigned int lv1_thd_volt,
++		unsigned int lv2_thd_volt)
++{
++	return -ENODEV;
++}
++
++static inline unsigned int lbat_read_volt(void)
++{
++	return 0;
++}
++#endif
+diff --git a/stubs/include/stdarg.h b/stubs/include/stdarg.h
+new file mode 100644
+index 0000000..ef6d3a3
+--- /dev/null
++++ b/stubs/include/stdarg.h
+@@ -0,0 +1,2 @@
++/* Kernel builds have no libc <stdarg.h>; use the kernel one. */
++#include <linux/stdarg.h>
+diff --git a/tools/wmt-init.c b/tools/wmt-init.c
+new file mode 100644
+index 0000000..009869e
+--- /dev/null
++++ b/tools/wmt-init.c
+@@ -0,0 +1,121 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * wmt-init: bring up MediaTek's WMT/STP connectivity core (wmt_drv) on an
++ * integrated CONNSYS (MT6835), replacing Android's closed wmt_loader and
++ * wmt_launcher helpers.
++ *
++ *  1. /dev/wmtdetect (what wmt_loader does): initialise the CONNSYS
++ *     hardware, read the SoC chip id and hand it back to the driver, tear
++ *     down the external-chip (SDIO) detection path and start the WMT core.
++ *  2. /dev/stpwmt (the part of wmt_launcher that matters on an integrated
++ *     part): name the WMT configuration file (loaded by the kernel through
++ *     the firmware loader) and select the BTIF host interface, which
++ *     queues the host-interface configuration in the WMT core.
++ *
++ * The firmware itself (MCU ROM patch, Wi-Fi and BT RAM code) is loaded into
++ * DRAM by the bootloader, so no patch download is driven from here.
++ *
++ * With -k the process keeps /dev/stpwmt open and serves the WMT core's
++ * requests to the launcher (read() returns a command string; only the
++ * patch search, unused here, is defined), as wmt_launcher does; the core
++ * treats the last close of /dev/stpwmt as the launcher going away.
++ */
++#include <errno.h>
++#include <fcntl.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/ioctl.h>
++#include <unistd.h>
++
++#define WMT_DETECT_IOC_MAGIC		'w'
++#define COMBO_IOCTL_SET_CHIP_ID		_IOW(WMT_DETECT_IOC_MAGIC, 1, int)
++#define COMBO_IOCTL_GET_SOC_CHIP_ID	_IOR(WMT_DETECT_IOC_MAGIC, 3, int)
++#define COMBO_IOCTL_DO_MODULE_INIT	_IOR(WMT_DETECT_IOC_MAGIC, 4, int)
++#define COMBO_IOCTL_MODULE_CLEANUP	_IOR(WMT_DETECT_IOC_MAGIC, 5, int)
++#define COMBO_IOCTL_GET_ADIE_CHIP_ID	_IOR(WMT_DETECT_IOC_MAGIC, 9, int)
++#define COMBO_IOCTL_CONNSYS_SOC_HW_INIT	_IOR(WMT_DETECT_IOC_MAGIC, 10, int)
++
++#define WMT_IOC_MAGIC			0xa0
++#define WMT_IOCTL_SET_STP_MODE		_IOW(WMT_IOC_MAGIC, 5, int)
++#define WMT_IOCTL_WMT_CFG_NAME		_IOWR(WMT_IOC_MAGIC, 21, char *)
++#define WMT_IOCTL_WMT_QUERY_CHIPID	_IOR(WMT_IOC_MAGIC, 22, int)
++
++/* STP over BTIF, FM over the common interface (WMT_FM_COMM). */
++#define STP_BTIF_FULL			0x3
++#define WMT_FM_COMM			0x2
++
++static int open_retry(const char *path, int tries)
++{
++	int fd;
++
++	while ((fd = open(path, O_RDWR | O_NOCTTY)) < 0 && --tries > 0)
++		usleep(300000);
++	if (fd < 0)
++		fprintf(stderr, "open %s: %s\n", path, strerror(errno));
++	return fd;
++}
++
++int main(int argc, char **argv)
++{
++	int keep = argc > 1 && !strcmp(argv[1], "-k");
++	char cfg[] = "WMT_SOC.cfg";
++	long chip, adie;
++	int fd, ret;
++
++	fd = open_retry("/dev/wmtdetect", 10);
++	if (fd < 0)
++		return 1;
++	ret = ioctl(fd, COMBO_IOCTL_CONNSYS_SOC_HW_INIT, 0);
++	printf("soc hw init: %d\n", ret);
++	chip = ioctl(fd, COMBO_IOCTL_GET_SOC_CHIP_ID, 0);
++	printf("soc chip id: 0x%lx\n", chip);
++	if (chip <= 0)
++		return 1;
++	ret = ioctl(fd, COMBO_IOCTL_SET_CHIP_ID, chip);
++	printf("set chip id: %d\n", ret);
++	ret = ioctl(fd, COMBO_IOCTL_MODULE_CLEANUP, chip);
++	printf("detect cleanup: %d\n", ret);
++	ret = ioctl(fd, COMBO_IOCTL_DO_MODULE_INIT, chip);
++	printf("module init: %d\n", ret);
++	if (ret)
++		return 1;
++	adie = ioctl(fd, COMBO_IOCTL_GET_ADIE_CHIP_ID, 0);
++	printf("a-die chip id: 0x%lx\n", adie);
++	close(fd);
++
++	fd = open_retry("/dev/stpwmt", 20);
++	if (fd < 0)
++		return 1;
++	ret = ioctl(fd, WMT_IOCTL_WMT_QUERY_CHIPID, 0);
++	printf("wmt chip id: 0x%x\n", ret);
++	ret = ioctl(fd, WMT_IOCTL_WMT_CFG_NAME, cfg);
++	printf("cfg name: %d\n", ret);
++	ret = ioctl(fd, WMT_IOCTL_SET_STP_MODE,
++		    STP_BTIF_FULL | (WMT_FM_COMM << 4));
++	printf("stp mode: %d\n", ret);
++	if (!keep)
++		return ret ? 1 : 0;
++
++	for (;;) {
++		char buf[128];
++		ssize_t n = read(fd, buf, sizeof(buf) - 1);
++
++		if (n < 0) {
++			if (errno == EINTR || errno == EAGAIN) {
++				usleep(100000);
++				continue;
++			}
++			perror("read /dev/stpwmt");
++			sleep(1);
++			continue;
++		}
++		if (n == 0) {
++			usleep(100000);
++			continue;
++		}
++		buf[n] = 0;
++		printf("wmt request: %s\n", buf);
++		fflush(stdout);
++	}
++}
+diff --git a/wlan-adaptor/Kbuild b/wlan-adaptor/Kbuild
+index 574e9fd..861194c 100644
+--- a/wlan-adaptor/Kbuild
++++ b/wlan-adaptor/Kbuild
+@@ -1,69 +1,14 @@
+-###############################################################################
+-# Necessary Check
+-
+-$(info [wlan] CONNAC_VER=$(CONNAC_VER))
+-$(info [wlan] MODULE_NAME=$(MODULE_NAME))
+-
+-ifneq ($(KERNEL_OUT),)
+-    ccflags-y += -imacros $(KERNEL_OUT)/include/generated/autoconf.h
+-endif
+-
+-ifndef TOP
+-    TOP := $(srctree)/..
+-endif
+-
+-# Force build fail on modpost warning
+-KBUILD_MODPOST_FAIL_ON_WARNINGS := y
+-
+-ifeq ($(CONNAC_VER), 3_0)
+-    ccflags-y += -DCFG_ANDORID_CONNINFRA_SUPPORT=0
+-    ccflags-y += -DCFG_ANDORID_CONNINFRA_COREDUMP_SUPPORT=0
+-    ccflags-y += -DCFG_SUPPORT_CONNAC3X=1
+-    CONFIG_MTK_CONNSYS_DEDICATED_LOG_PATH := n
+-else ifeq ($(CONNAC_VER), 2_0)
+-    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/include
+-    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/conn_drv/connv2/debug_utility
+-    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/conn_drv/connv2/debug_utility/include
+-    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/conn_drv/connv2/debug_utility/connsyslog
+-    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/conn_drv/connv2/debug_utility/coredump
+-    ccflags-y += -DCFG_ANDORID_CONNINFRA_SUPPORT=1
+-    ccflags-y += -DCFG_ANDORID_CONNINFRA_COREDUMP_SUPPORT=1
+-    ccflags-y += -DCFG_SUPPORT_CONNAC2X=1
+-else
+-    ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat
+-    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/common/common_main/include
+-    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/common/common_main/linux/include
+-    ccflags-y += -DCFG_ANDORID_CONNINFRA_SUPPORT=0
+-    ccflags-y += -DCFG_ANDORID_CONNINFRA_COREDUMP_SUPPORT=0
+-    ccflags-y += -DCFG_SUPPORT_CONNAC1X=1
+-endif
+-
+-ifeq ($(CONFIG_MTK_CONNSYS_DEDICATED_LOG_PATH), y)
+-    ccflags-y += -DCFG_MTK_CONNSYS_DEDICATED_LOG_PATH
+-    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/common/debug_utility
+-endif
+-
+-ifeq ($(CONFIG_MTK_CONN_LTE_IDC_SUPPORT),y)
+-    ccflags-y += -DWMT_IDC_SUPPORT=1
+-else
+-    ccflags-y += -DWMT_IDC_SUPPORT=0
+-endif
+-
++# wmt_chrdev_wifi (/dev/wmtWifi) for CONNAC 1.x, built against wmt_drv.
++STUBS := $(src)/../stubs/include
++ccflags-y += -include $(STUBS)/connsys_compat.h -I$(STUBS)
++ccflags-y += -I$(src)/../wmt/common_main/include
++ccflags-y += -I$(src)/../wmt/common_main/linux/include
++ccflags-y += -DCFG_ANDORID_CONNINFRA_SUPPORT=0
++ccflags-y += -DCFG_ANDORID_CONNINFRA_COREDUMP_SUPPORT=0
++ccflags-y += -DCFG_SUPPORT_CONNAC1X=1
++ccflags-y += -DWMT_IDC_SUPPORT=0
+ ccflags-y += -D MTK_WCN_WMT_STP_EXP_SYMBOL_ABSTRACT
+-
+ ccflags-y += -D CREATE_NODE_DYNAMIC=1
+-
+-ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
+-    $(warning $(MODULE_NAME) build-in boot.img)
+-    obj-y += $(MODULE_NAME).o
+-else
+-    $(warning $(MODULE_NAME) is kernel module)
+-    obj-m += $(MODULE_NAME).o
+-endif
+-
+-# Wi-Fi character device driver
+-$(MODULE_NAME)-objs += wmt_cdev_wifi.o
+-
+-ifneq ($(CONNAC_VER), 1_0)
+-    $(MODULE_NAME)-objs += wifi_pwr_on.o
+-endif
++ccflags-y += -Wno-strict-prototypes
++obj-m += wmt_chrdev_wifi.o
++wmt_chrdev_wifi-objs += wmt_cdev_wifi.o
+diff --git a/wlan-adaptor/Kbuild.vendor b/wlan-adaptor/Kbuild.vendor
+new file mode 100644
+index 0000000..574e9fd
+--- /dev/null
++++ b/wlan-adaptor/Kbuild.vendor
+@@ -0,0 +1,69 @@
++###############################################################################
++# Necessary Check
++
++$(info [wlan] CONNAC_VER=$(CONNAC_VER))
++$(info [wlan] MODULE_NAME=$(MODULE_NAME))
++
++ifneq ($(KERNEL_OUT),)
++    ccflags-y += -imacros $(KERNEL_OUT)/include/generated/autoconf.h
++endif
++
++ifndef TOP
++    TOP := $(srctree)/..
++endif
++
++# Force build fail on modpost warning
++KBUILD_MODPOST_FAIL_ON_WARNINGS := y
++
++ifeq ($(CONNAC_VER), 3_0)
++    ccflags-y += -DCFG_ANDORID_CONNINFRA_SUPPORT=0
++    ccflags-y += -DCFG_ANDORID_CONNINFRA_COREDUMP_SUPPORT=0
++    ccflags-y += -DCFG_SUPPORT_CONNAC3X=1
++    CONFIG_MTK_CONNSYS_DEDICATED_LOG_PATH := n
++else ifeq ($(CONNAC_VER), 2_0)
++    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/include
++    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/conn_drv/connv2/debug_utility
++    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/conn_drv/connv2/debug_utility/include
++    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/conn_drv/connv2/debug_utility/connsyslog
++    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/conninfra/conn_drv/connv2/debug_utility/coredump
++    ccflags-y += -DCFG_ANDORID_CONNINFRA_SUPPORT=1
++    ccflags-y += -DCFG_ANDORID_CONNINFRA_COREDUMP_SUPPORT=1
++    ccflags-y += -DCFG_SUPPORT_CONNAC2X=1
++else
++    ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat
++    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/common/common_main/include
++    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/common/common_main/linux/include
++    ccflags-y += -DCFG_ANDORID_CONNINFRA_SUPPORT=0
++    ccflags-y += -DCFG_ANDORID_CONNINFRA_COREDUMP_SUPPORT=0
++    ccflags-y += -DCFG_SUPPORT_CONNAC1X=1
++endif
++
++ifeq ($(CONFIG_MTK_CONNSYS_DEDICATED_LOG_PATH), y)
++    ccflags-y += -DCFG_MTK_CONNSYS_DEDICATED_LOG_PATH
++    ccflags-y += -I$(TOP)/vendor/mediatek/kernel_modules/connectivity/common/debug_utility
++endif
++
++ifeq ($(CONFIG_MTK_CONN_LTE_IDC_SUPPORT),y)
++    ccflags-y += -DWMT_IDC_SUPPORT=1
++else
++    ccflags-y += -DWMT_IDC_SUPPORT=0
++endif
++
++ccflags-y += -D MTK_WCN_WMT_STP_EXP_SYMBOL_ABSTRACT
++
++ccflags-y += -D CREATE_NODE_DYNAMIC=1
++
++ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
++    $(warning $(MODULE_NAME) build-in boot.img)
++    obj-y += $(MODULE_NAME).o
++else
++    $(warning $(MODULE_NAME) is kernel module)
++    obj-m += $(MODULE_NAME).o
++endif
++
++# Wi-Fi character device driver
++$(MODULE_NAME)-objs += wmt_cdev_wifi.o
++
++ifneq ($(CONNAC_VER), 1_0)
++    $(MODULE_NAME)-objs += wifi_pwr_on.o
++endif
+diff --git a/wlan-adaptor/wmt_cdev_wifi.c b/wlan-adaptor/wmt_cdev_wifi.c
+index d455a8b..86c375b 100644
+--- a/wlan-adaptor/wmt_cdev_wifi.c
++++ b/wlan-adaptor/wmt_cdev_wifi.c
+@@ -820,7 +820,7 @@ static int WIFI_init(void)
+ 		goto error;
+ 
+ #if CREATE_NODE_DYNAMIC	/* mknod replace */
+-	wmtwifi_class = class_create(THIS_MODULE, "wmtWifi");
++	wmtwifi_class = class_create("wmtWifi");
+ 	if (IS_ERR(wmtwifi_class))
+ 		goto error;
+ 	wmtwifi_dev = device_create(wmtwifi_class, NULL, wifi_devno, NULL,
+-- 
+2.56.1
+

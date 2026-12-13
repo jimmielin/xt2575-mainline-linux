@@ -1,0 +1,51 @@
+From 1f048f97490af32ade7177497d589e0ed035407e Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:05 -0500
+Subject: [PATCH 052/287] arm64: dts: mediatek: sycamore: enable UFS
+
+The tablet has a 128 GB FORESEE C2G072 (UFS 2.2) linked at HS-G3 with one
+lane per direction. VCC comes from the PMIC's VEMC LDO, described as a
+fixed always-on supply until the PMIC has a driver.
+---
+ .../dts/mediatek/mt6835-lenovo-sycamore.dts   | 21 +++++++++++++++++++
+ 1 file changed, 21 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index f5065e4d1bc6..eb50a68f9604 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -82,6 +82,20 @@ framebuffer0: framebuffer@fcf2b000 {
+ 			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
+ 		};
+ 	};
++
++	/*
++	 * UFS VCC is the PMIC's VEMC LDO, which the bootloader leaves on.
++	 * Until the PMIC has a driver it is described as a fixed supply; the
++	 * voltage is the usual one for UFS 2.x VCC, not a measurement.
++	 */
++	ufs_vcc: regulator-ufs-vcc {
++		compatible = "regulator-fixed";
++		regulator-name = "vemc";
++		regulator-min-microvolt = <3000000>;
++		regulator-max-microvolt = <3000000>;
++		regulator-always-on;
++		regulator-boot-on;
++	};
+ };
+ 
+ /*
+@@ -144,3 +158,10 @@ pins-bus {
+ 		};
+ 	};
+ };
++
++&ufshci {
++	/* The link comes up with one lane in each direction. */
++	lanes-per-direction = <1>;
++	vcc-supply = <&ufs_vcc>;
++	status = "okay";
++};
+-- 
+2.56.1
+

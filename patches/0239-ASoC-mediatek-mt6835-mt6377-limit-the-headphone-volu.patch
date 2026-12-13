@@ -1,0 +1,49 @@
+From 8254102f1bbed225244cbfb92f941c3684f790bb Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:15 -0500
+Subject: [PATCH 239/287] ASoC: mediatek: mt6835-mt6377: limit the headphone
+ volume to 0 dB
+
+The MT6377 headphone gain goes up to +8 dB. Above 0 dB a full-scale
+signal from the DAC can clip the headphone driver, and the stock
+software never uses more than -1 dB, so cap "Headset Volume" at 0 dB.
+With the cap, userspace that drives the gain as a hardware volume
+reaches its maximum at 0 dB.
+---
+ sound/soc/mediatek/mt6835/mt6835-mt6377.c | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/sound/soc/mediatek/mt6835/mt6835-mt6377.c b/sound/soc/mediatek/mt6835/mt6835-mt6377.c
+index 6bce55bb9bc4..202e1465e1e3 100644
+--- a/sound/soc/mediatek/mt6835/mt6835-mt6377.c
++++ b/sound/soc/mediatek/mt6835/mt6835-mt6377.c
+@@ -17,6 +17,9 @@
+ #include "mt6835-afe-clk.h"
+ #include "mt6835-afe-common.h"
+ 
++/* "Headset Volume" goes up from -10 dB in 1 dB steps */
++#define MT6835_HP_VOLUME_0DB	10
++
+ /* MT6377 accepts MTKAIF phases 0 to 42 */
+ #define MT6835_MTKAIF_NUM_PHASE	42
+ 
+@@ -180,6 +183,16 @@ static int mt6835_mt6377_init(struct snd_soc_pcm_runtime *rtd)
+ 	if (ret)
+ 		return ret;
+ 
++	/*
++	 * Keep the headphone driver at 0 dB or below: above that, a
++	 * full-scale signal from the DAC can clip it.
++	 */
++	ret = snd_soc_limit_volume(rtd->card, "Headset Volume",
++				   MT6835_HP_VOLUME_0DB);
++	if (ret)
++		return dev_err_probe(rtd->dev, ret,
++				     "cannot limit the headphone volume\n");
++
+ 	return mt6835_mt6377_headset_init(rtd);
+ }
+ 
+-- 
+2.56.1
+

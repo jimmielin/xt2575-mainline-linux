@@ -1,0 +1,39 @@
+From aaa3a2781c85e249cb4592a715abb0401940047e Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:15 -0500
+Subject: [PATCH 238/287] arm64: dts: mediatek: sycamore: route the microphones
+
+The built-in microphone is on the codec's AIN0 and the headset
+microphone on AIN1 (micbias 1, shared with jack detection); AIN2 is not
+connected.
+---
+ arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 182541753b73..0bbc082704f7 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -187,7 +187,9 @@ sound: sound {
+ 			"Speakers", "Speaker 2 OUT",
+ 			"Speakers", "Speaker 3 OUT",
+ 			"Headphones", "Headphone L",
+-			"Headphones", "Headphone R";
++			"Headphones", "Headphone R",
++			"AIN0", "Internal Mic",
++			"AIN1", "Headset Mic";
+ 
+ 		dai-link-0 {
+ 			link-name = "ADDA_BE";
+@@ -602,7 +604,7 @@ mt6377_codec: audio-codec {
+ 			interrupt-names = "accdet", "accdet-eint0";
+ 			io-channels = <&pmic_adc MT6377_AUXADC_ACCDET>;
+ 			io-channel-names = "accdet";
+-			/* three AC-coupled analog microphones */
++			/* AC-coupled analog inputs: AIN0 built-in mic, AIN1 headset mic, AIN2 unused */
+ 			mediatek,mic-type-0 = <1>;
+ 			mediatek,mic-type-1 = <1>;
+ 			mediatek,mic-type-2 = <1>;
+-- 
+2.56.1
+

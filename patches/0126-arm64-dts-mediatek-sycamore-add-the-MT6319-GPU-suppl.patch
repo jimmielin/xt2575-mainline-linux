@@ -1,0 +1,48 @@
+From f4e6f9bfe432355e8f952c89f948500616da2415 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:09 -0500
+Subject: [PATCH 126/287] arm64: dts: mediatek: sycamore: add the MT6319 GPU
+ supply
+
+The MT6319 buck PMIC at SPMI USID 3 feeds the GPU from vbuck3 (750 mV at boot). vbuck1/vbuck2 and vbuck4 feed the modem and stay undescribed. vbuck3 is always-on until the GPU power domain holds it.
+---
+ .../dts/mediatek/mt6835-lenovo-sycamore.dts   | 23 +++++++++++++++++++
+ 1 file changed, 23 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 6bba51c3a066..22e1ddf97f2f 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -251,6 +251,29 @@ pins-bus {
+ &spmi {
+ 	status = "okay";
+ 
++	/*
++	 * Buck PMIC. vbuck1 (dual phase with vbuck2) and vbuck4 feed the
++	 * modem and are left undescribed; vbuck3 is the GPU supply.
++	 */
++	pmic@3 {
++		compatible = "mediatek,mt6319-regulator", "mediatek,mt6315-regulator";
++		reg = <0x3 SPMI_USID>;
++
++		regulators {
++			mt6319_vbuck3: vbuck3 {
++				regulator-name = "vgpu";
++				regulator-min-microvolt = <300000>;
++				regulator-max-microvolt = <1193750>;
++				regulator-enable-ramp-delay = <256>;
++				/* Falling slew; rising is 12.5 mV/us. */
++				regulator-ramp-delay = <10000>;
++				regulator-settling-time-us = <6>;
++				regulator-allowed-modes = <0 1 2>;
++				regulator-always-on;
++			};
++		};
++	};
++
+ 	pmic: pmic@4 {
+ 		compatible = "mediatek,mt6377";
+ 		reg = <0x4 SPMI_USID>;
+-- 
+2.56.1
+

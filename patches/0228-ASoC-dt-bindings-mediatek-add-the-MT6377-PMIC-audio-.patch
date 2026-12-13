@@ -1,0 +1,171 @@
+From 8ce49a1b7146592804daf0fb9b40ef20f5c229df Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:14 -0500
+Subject: [PATCH 228/287] ASoC: dt-bindings: mediatek: add the MT6377 PMIC
+ audio codec
+
+The MT6377 PMIC has an audio codec with the analog design of the MT6359:
+headphone, receiver and line outputs, three analog microphone inputs and
+an MTKAIF digital interface to the SoC. Describe it as a child of the
+PMIC node, supplied by the PMIC's VAUD28 LDO.
+---
+ .../bindings/mfd/mediatek,mt6377.yaml         |  10 +-
+ .../bindings/sound/mediatek,mt6377-sound.yaml | 118 ++++++++++++++++++
+ 2 files changed, 126 insertions(+), 2 deletions(-)
+ create mode 100644 Documentation/devicetree/bindings/sound/mediatek,mt6377-sound.yaml
+
+diff --git a/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml b/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
+index ca1c21700b7e..06570f2d986e 100644
+--- a/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
++++ b/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
+@@ -12,8 +12,9 @@ maintainers:
+ description:
+   The MT6377 is the main power management IC of MediaTek MT6835 based
+   devices, connected over SPMI. Besides its buck and LDO regulators it has
+-  an RTC, an auxiliary ADC, power and home key inputs and an accessory
+-  detection block; their functions are described as child nodes.
++  an RTC, an auxiliary ADC, power and home key inputs, an audio codec and
++  an accessory detection block; their functions are described as child
++  nodes.
+ 
+ properties:
+   compatible:
+@@ -41,6 +42,11 @@ properties:
+     $ref: /schemas/iio/adc/mediatek,mt6359-auxadc.yaml#
+     unevaluatedProperties: false
+ 
++  audio-codec:
++    type: object
++    $ref: /schemas/sound/mediatek,mt6377-sound.yaml#
++    unevaluatedProperties: false
++
+   efuse:
+     type: object
+     unevaluatedProperties: false
+diff --git a/Documentation/devicetree/bindings/sound/mediatek,mt6377-sound.yaml b/Documentation/devicetree/bindings/sound/mediatek,mt6377-sound.yaml
+new file mode 100644
+index 000000000000..ea19df871c96
+--- /dev/null
++++ b/Documentation/devicetree/bindings/sound/mediatek,mt6377-sound.yaml
+@@ -0,0 +1,118 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/sound/mediatek,mt6377-sound.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: MediaTek MT6377 PMIC audio codec
++
++maintainers:
++  - Haipeng Lin <jimmie.lin@gmail.com>
++
++description: |
++  The audio codec of the MediaTek MT6377 PMIC. It has a stereo DAC feeding
++  headphone, receiver and line-out drivers, two microphone preamplifiers and
++  ADCs, two microphone bias generators and a digital microphone interface,
++  and exchanges audio with the SoC's audio front end over the MediaTek MTKAIF
++  serial interface. It is a function of the MT6377 PMIC and must be a child
++  node of it; it reaches its registers through the PMIC.
++
++  The codec has two DAIs: 0 carries playback and the first two capture
++  channels (MTKAIF MISO0/1), 1 carries the third capture channel (MISO2).
++
++  The analog inputs AIN0, AIN1 and AIN2 are biased by micbias 0, micbias 1
++  and micbias 0 respectively.
++
++  The accessory detection block detects a plug in a 3.5 mm headset jack on
++  the jack's detect pin (EINT0), tells 3-pole headphones from 4-pole
++  headsets through micbias 1 and AIN1, and identifies the three headset
++  buttons by measuring the microphone ring with the PMIC's auxiliary ADC.
++
++allOf:
++  - $ref: dai-common.yaml#
++
++properties:
++  compatible:
++    const: mediatek,mt6377-sound
++
++  "#sound-dai-cells":
++    const: 1
++
++  vaud28-supply:
++    description: 2.8 V analog supply of the audio block, from the PMIC's
++      VAUD28 LDO.
++
++  interrupts:
++    items:
++      - description: accessory detection comparator state change
++      - description: plug inserted into or removed from the jack (EINT0)
++
++  interrupt-names:
++    items:
++      - const: accdet
++      - const: accdet-eint0
++
++  io-channels:
++    maxItems: 1
++    description:
++      ACCDET channel of the PMIC's auxiliary ADC, measuring the microphone
++      ring to tell the headset buttons apart.
++
++  io-channel-names:
++    items:
++      - const: accdet
++
++  mediatek,dmic-mode:
++    $ref: /schemas/types.yaml#/definitions/uint32
++    description:
++      Number of data pins carrying the two channels of the digital
++      microphone PDM signal.
++    enum:
++      - 0 # two wires
++      - 1 # one wire
++    default: 0
++
++patternProperties:
++  "^mediatek,mic-type-[0-2]$":
++    $ref: /schemas/types.yaml#/definitions/uint32
++    description:
++      Type of the microphone on analog input AIN0, AIN1 or AIN2.
++    enum:
++      - 0 # idle
++      - 1 # analog microphone, AC coupled
++      - 2 # digital microphone
++      - 3 # analog microphone, DC coupled
++      - 4 # electret condenser microphone, DC coupled, differential
++      - 5 # electret condenser microphone, DC coupled, single-ended
++    default: 0
++
++required:
++  - compatible
++  - "#sound-dai-cells"
++  - vaud28-supply
++
++unevaluatedProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/iio/adc/mediatek,mt6377-auxadc.h>
++    #include <dt-bindings/interrupt-controller/irq.h>
++
++    pmic {
++        interrupt-controller;
++        #interrupt-cells = <2>;
++
++        audio-codec {
++            compatible = "mediatek,mt6377-sound";
++            #sound-dai-cells = <1>;
++            vaud28-supply = <&mt6377_vaud28>;
++            interrupts = <129 IRQ_TYPE_LEVEL_HIGH>,
++                         <130 IRQ_TYPE_LEVEL_HIGH>;
++            interrupt-names = "accdet", "accdet-eint0";
++            io-channels = <&pmic_adc MT6377_AUXADC_ACCDET>;
++            io-channel-names = "accdet";
++            mediatek,mic-type-0 = <1>;
++            mediatek,mic-type-1 = <1>;
++            mediatek,mic-type-2 = <1>;
++        };
++    };
+-- 
+2.56.1
+

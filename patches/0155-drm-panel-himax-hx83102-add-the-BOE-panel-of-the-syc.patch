@@ -1,0 +1,339 @@
+From 1932a98445eea7bbadf670bc43a8c3f16c998edf Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:10 -0500
+Subject: [PATCH 155/287] drm/panel: himax-hx83102: add the BOE panel of the
+ sycamore tablet
+
+A 1600x2560 90 Hz video-mode panel that takes a DSC 1.1 stream (8 bpc, 8 bpp, two 800x20 slices). The init sequence and its generic/DCS packet types are those of the stock kernel's panel module and the bootloader, which agree byte for byte. The panel's own decoder uses max_qp 13 for the last rate-control range, so the encoder configuration overrides the VESA table's 15. Panel descriptions gain an optional DSC setup hook, and the driver selects the DSC helpers.
+---
+ drivers/gpu/drm/panel/Kconfig               |   2 +
+ drivers/gpu/drm/panel/panel-himax-hx83102.c | 255 +++++++++++++++++++-
+ 2 files changed, 248 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/gpu/drm/panel/Kconfig b/drivers/gpu/drm/panel/Kconfig
+index 7a520b4d60fe..b06348b9c2c6 100644
+--- a/drivers/gpu/drm/panel/Kconfig
++++ b/drivers/gpu/drm/panel/Kconfig
+@@ -225,6 +225,8 @@ config DRM_PANEL_HIMAX_HX83102
+ 	depends on OF
+ 	depends on DRM_MIPI_DSI
+ 	depends on BACKLIGHT_CLASS_DEVICE
++	select DRM_DISPLAY_DSC_HELPER
++	select DRM_DISPLAY_HELPER
+ 	help
+ 	  Say Y if you want to enable support for panels based on the
+ 	  Himax HX83102 controller.
+diff --git a/drivers/gpu/drm/panel/panel-himax-hx83102.c b/drivers/gpu/drm/panel/panel-himax-hx83102.c
+index 3ef052571ce0..d75465df3701 100644
+--- a/drivers/gpu/drm/panel/panel-himax-hx83102.c
++++ b/drivers/gpu/drm/panel/panel-himax-hx83102.c
+@@ -14,6 +14,8 @@
+ #include <linux/of.h>
+ #include <linux/regulator/consumer.h>
+ 
++#include <drm/display/drm_dsc.h>
++#include <drm/display/drm_dsc_helper.h>
+ #include <drm/drm_connector.h>
+ #include <drm/drm_crtc.h>
+ #include <drm/drm_mipi_dsi.h>
+@@ -67,6 +69,7 @@ struct hx83102 {
+ 	struct regulator *avee;
+ 	struct regulator *avdd;
+ 	struct gpio_desc *enable_gpio;
++	struct drm_dsc_config dsc;
+ };
+ 
+ struct hx83102_panel_desc {
+@@ -85,6 +88,26 @@ struct hx83102_panel_desc {
+ 	unsigned long mode_flags;
+ 
+ 	int (*init)(struct hx83102 *ctx);
++
++	/*
++	 * @dsc_init: optional; fills in the DSC configuration of a panel that
++	 * takes a compressed stream from the DSI host.
++	 */
++	int (*dsc_init)(struct drm_dsc_config *dsc);
++
++	/* @hs_rate: optional; the lane rate the panel's timings are made for */
++	unsigned long hs_rate;
++
++	/*
++	 * @reset_pulse_ms, @reset_settle_ms: optional; length of each step of
++	 * the reset pulse and the wait before the first command, for panels
++	 * that need longer than the default 1 and 6 ms.
++	 */
++	unsigned int reset_pulse_ms;
++	unsigned int reset_settle_ms;
++
++	/* @init_wakes_up: the init sequence itself exits sleep and turns the display on */
++	bool init_wakes_up;
+ };
+ 
+ static inline struct hx83102 *panel_to_hx83102(struct drm_panel *panel)
+@@ -875,6 +898,196 @@ static int waveshare_12_3_a_init(struct hx83102 *ctx)
+ 	return dsi_ctx.accum_err;
+ };
+ 
++/*
++ * The BOE panel of the Lenovo/Motorola "sycamore" tablet. Its init
++ * sequence wakes the controller from sleep before loading the register
++ * set and ends with display on. The 0xe1 command in bank 0 carries the
++ * first 45 bytes of the DSC picture parameter set (slice-sized picture
++ * width).
++ */
++static int boe_sycamore_init(struct hx83102 *ctx)
++{
++	struct mipi_dsi_multi_context dsi_ctx = { .dsi = ctx->dsi };
++
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETEXTC, 0x83, 0x10, 0x21, 0x55, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, MIPI_DCS_SET_TEAR_ON, 0x00);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETEXTC, 0x00, 0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, MIPI_DCS_EXIT_SLEEP_MODE);
++	mipi_dsi_msleep(&dsi_ctx, 120);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETEXTC, 0x83, 0x10, 0x21, 0x55, 0x00);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0xc4);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_UNKNOWN_D9, 0xd8);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0x3f);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETPOWER, 0x2c, 0xb3, 0xb3, 0x2f, 0xef, 0x42, 0xe1, 0x4d,
++					 0x36, 0x36, 0x36, 0x36, 0x1a, 0x8b, 0x11, 0x65,
++					 0x00, 0x88, 0xfa, 0xff, 0xff, 0x8f, 0xff, 0x08,
++					 0x9a, 0x33);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETDISP, 0x00, 0x6a, 0x40, 0x00, 0x00, 0x12, 0xa2, 0x3c,
++					 0x3d, 0x32, 0x30, 0x00, 0x00, 0x89, 0xf5);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETCYC, 0x43, 0x43, 0x35, 0x43, 0x35, 0x43, 0x35, 0x2a,
++					 0x7c, 0x70, 0x01, 0x4b, 0x01, 0x06, 0x01, 0x00,
++					 0x00);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0xcd);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETMIPI, 0x84);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0x3f);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETVDC, 0x1b, 0x04);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_UNKNOWN_BE, 0x20);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSTBA, 0x3a, 0x3a, 0x22, 0x11, 0x22, 0xa0, 0x61, 0x08,
++					 0xf5, 0x03);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0xcc);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETTCON, 0x80);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0x3f);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0xc6);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETRAMDMY, 0x97);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0x3f);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETPWM, 0x00, 0x1e, 0x13, 0x88, 0x01);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETCLOCK, 0x08, 0x13, 0x07, 0x00, 0x07, 0x97);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETPANEL, 0x02, 0x03, 0x4c);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0xc4);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETCASCADE, 0x03);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0x3f);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETPCTRL, 0x37, 0x06, 0x00, 0x02, 0x04, 0x2c, 0xff);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETGIP0, 0x06, 0x00, 0x00, 0x00, 0x40, 0x04, 0x08, 0x04,
++					 0x08, 0x37, 0x47, 0x64, 0x4b, 0x12, 0x12, 0x03,
++					 0x03, 0x32, 0x10, 0x0e, 0x00, 0x0e, 0x32, 0x10,
++					 0x09, 0x00, 0x09, 0x32, 0x1a, 0x19, 0x0a, 0x19,
++					 0x00, 0x00);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETGIP1, 0x24, 0x24, 0x24, 0x24, 0x07, 0x06, 0x07, 0x06,
++					 0x05, 0x04, 0x05, 0x04, 0x03, 0x02, 0x03, 0x02,
++					 0x01, 0x00, 0x01, 0x00, 0x21, 0x20, 0x21, 0x20,
++					 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18, 0x18,
++					 0x1e, 0x1e, 0x1e, 0x1e, 0x1f, 0x1f, 0x1f, 0x1f,
++					 0x18, 0x18, 0x18, 0x18);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETGIP3, 0xaa, 0xaa, 0xaa, 0xaa, 0xfa, 0xa0, 0xaa, 0xaa,
++					 0xaa, 0xaa, 0xfa, 0xa0);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETGMA, 0x00, 0x09, 0x18, 0x21, 0x2b, 0x50, 0x6b, 0x73,
++					 0x7a, 0x76, 0x8f, 0x94, 0x98, 0xa6, 0xa2, 0xa7,
++					 0xae, 0xbd, 0xb9, 0x59, 0x5f, 0x68, 0x73, 0x00,
++					 0x09, 0x18, 0x21, 0x2b, 0x50, 0x6b, 0x73, 0x7a,
++					 0x76, 0x8f, 0x94, 0x98, 0xa6, 0xa2, 0xa7, 0xae,
++					 0xbd, 0xb9, 0x59, 0x5f, 0x68, 0x73);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETTP1, 0x0a, 0x0e, 0x0e, 0x1d, 0x3a, 0x4b, 0x02, 0x84,
++					 0x4d, 0x14, 0x14, 0x00, 0x00, 0x00, 0x00, 0x12,
++					 0x05, 0x02, 0x02, 0x0e, 0x33, 0x03, 0x84);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_UNKNOWN_E1, 0x11, 0x00, 0x00, 0x89, 0x30, 0x80, 0x0a, 0x00,
++					 0x03, 0x20, 0x00, 0x14, 0x03, 0x20, 0x03, 0x20,
++					 0x02, 0x00, 0x02, 0x91, 0x00, 0x20, 0x02, 0x47,
++					 0x00, 0x0b, 0x00, 0x0c, 0x05, 0x0e, 0x03, 0x68,
++					 0x18, 0x00, 0x10, 0xe0, 0x03, 0x0c, 0x20, 0x00,
++					 0x06, 0x0b, 0x0b, 0x33, 0x0e);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETBANK, 0x01);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETPOWER, 0x01, 0x7f, 0x11);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETCLOCK, 0x86);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_UNKNOWN_D2, 0xb4);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0xc5);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETGIP0, 0x00, 0x00, 0x00, 0x80, 0x84);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0x3f);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETGIP3, 0xff, 0xff, 0xfa, 0xaf, 0xff, 0xa0, 0xff, 0xff,
++					 0xfa, 0xaf, 0xff, 0xa0, 0xff, 0xff, 0xfa, 0xaf,
++					 0xff, 0xa0, 0xff, 0xff, 0xfa, 0xaf, 0xff, 0xa0,
++					 0xff, 0xff, 0xfa, 0xaf, 0xff, 0xa0, 0xff, 0xff,
++					 0xfa, 0xaf, 0xff, 0xa0);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_UNKNOWN_E1, 0x40, 0x09, 0xbe, 0x19, 0xfc, 0x19, 0xfa, 0x19,
++					 0xf8, 0x1a, 0x38, 0x1a, 0x78, 0x1a, 0xb6, 0x2a,
++					 0xf6, 0x2b, 0x34, 0x2b, 0x74, 0x3b, 0x74, 0x6b,
++					 0x74);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETTP1, 0x02, 0x00, 0x2b, 0x01, 0xc4, 0x0d, 0xc3, 0x0e,
++					 0xa0, 0x00, 0x00);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETBANK, 0x02);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETGIP3, 0xff, 0xff, 0xff, 0xff, 0xff, 0xa0, 0xff, 0xff,
++					 0xff, 0xff, 0xff, 0xa0);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETTP1, 0xfe, 0x03, 0xfe, 0x03, 0xfe, 0x03, 0x02, 0x02,
++					 0x02, 0x25, 0x00, 0x25, 0x81, 0x02, 0x40, 0x00,
++					 0x00, 0x4b, 0x04, 0x03, 0x02, 0x01, 0x00, 0x00,
++					 0x00, 0x00, 0x01, 0x00);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETCLOCK, 0x03, 0x07, 0x00, 0x08, 0x39);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETBANK, 0x03);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETGIP3, 0xfa, 0xaa, 0xaa, 0xaa, 0xaa, 0x00, 0xfa, 0xaa,
++					 0xaa, 0xaa, 0xaa, 0x00, 0xfa, 0xaa, 0xaa, 0xaa,
++					 0xaa, 0x00, 0xfa, 0xaa, 0xaa, 0xaa, 0xaa, 0x00,
++					 0x55, 0x55, 0x55, 0x55, 0x55, 0x50, 0x55, 0x55,
++					 0x55, 0x55, 0x55, 0x50);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_UNKNOWN_E1, 0x01);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETBANK, 0x00);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0xc4);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETMIPI, 0x96);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0x3f);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETBANK, 0x01);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0xc5);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETMIPI, 0x4f);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0x3f);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETBANK, 0x03);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0xc6);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETCYC, 0x03, 0xff, 0xf8);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETSPCCMD, 0x3f);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETBANK, 0x00);
++	mipi_dsi_generic_write_seq_multi(&dsi_ctx, HX83102_SETEXTC, 0x00, 0x00, 0x00, 0x00, 0x00);
++	mipi_dsi_dcs_write_seq_multi(&dsi_ctx, MIPI_DCS_SET_DISPLAY_ON);
++	mipi_dsi_msleep(&dsi_ctx, 20);
++
++	return dsi_ctx.accum_err;
++}
++
++
++static int boe_sycamore_dsc_init(struct drm_dsc_config *dsc)
++{
++	int ret;
++
++	dsc->dsc_version_major = 1;
++	dsc->dsc_version_minor = 1;
++	dsc->bits_per_component = 8;
++	dsc->bits_per_pixel = 8 << 4;
++	dsc->convert_rgb = true;
++	dsc->block_pred_enable = true;
++	dsc->line_buf_depth = 9;
++	dsc->pic_width = 1600;
++	dsc->pic_height = 2560;
++	dsc->slice_width = 800;
++	dsc->slice_height = 20;
++	dsc->slice_count = 2;
++	dsc->slice_chunk_size = 800;
++
++	drm_dsc_set_const_params(dsc);
++	drm_dsc_set_rc_buf_thresh(dsc);
++	ret = drm_dsc_setup_rc_params(dsc, DRM_DSC_1_1_PRE_SCR);
++	if (ret)
++		return ret;
++	dsc->initial_scale_value = drm_dsc_initial_scale_value(dsc);
++	ret = drm_dsc_compute_rc_parameters(dsc);
++	if (ret)
++		return ret;
++
++	/* The panel's decoder uses 13, not the VESA table's 15. */
++	dsc->rc_range_params[DSC_NUM_BUF_RANGES - 1].range_max_qp = 13;
++
++	return 0;
++}
++
++static const struct drm_display_mode boe_sycamore_mode = {
++	.clock = 425759,
++	.hdisplay = 1600,
++	.hsync_start = 1600 + 60,
++	.hsync_end = 1600 + 60 + 20,
++	.htotal = 1600 + 60 + 20 + 44,
++	.vdisplay = 2560,
++	.vsync_start = 2560 + 164,
++	.vsync_end = 2560 + 164 + 8,
++	.vtotal = 2560 + 164 + 8 + 12,
++	.type = DRM_MODE_TYPE_DRIVER | DRM_MODE_TYPE_PREFERRED,
++};
++
++static const struct hx83102_panel_desc boe_sycamore_desc = {
++	.modes = &boe_sycamore_mode,
++	.mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_SYNC_PULSE |
++		      MIPI_DSI_CLOCK_NON_CONTINUOUS | MIPI_DSI_MODE_LPM,
++	.init = boe_sycamore_init,
++	.dsc_init = boe_sycamore_dsc_init,
++	.hs_rate = 1100000000,
++	.reset_pulse_ms = 5,
++	.reset_settle_ms = 50,
++	.init_wakes_up = true,
++};
++
+ static const struct drm_display_mode starry_mode = {
+ 	.clock = 162680,
+ 	.hdisplay = 1200,
+@@ -1122,18 +1335,31 @@ static int hx83102_prepare(struct drm_panel *panel)
+ 
+ 	usleep_range(1000, 2000);
+ 
+-	gpiod_set_value_cansleep(ctx->enable_gpio, 1);
+-	usleep_range(1000, 2000);
+-	gpiod_set_value_cansleep(ctx->enable_gpio, 0);
+-	usleep_range(1000, 2000);
+-	gpiod_set_value_cansleep(ctx->enable_gpio, 1);
+-	usleep_range(6000, 10000);
++	if (ctx->desc->reset_pulse_ms) {
++		gpiod_set_value_cansleep(ctx->enable_gpio, 1);
++		msleep(ctx->desc->reset_pulse_ms);
++		gpiod_set_value_cansleep(ctx->enable_gpio, 0);
++		msleep(ctx->desc->reset_pulse_ms);
++		gpiod_set_value_cansleep(ctx->enable_gpio, 1);
++	} else {
++		gpiod_set_value_cansleep(ctx->enable_gpio, 1);
++		usleep_range(1000, 2000);
++		gpiod_set_value_cansleep(ctx->enable_gpio, 0);
++		usleep_range(1000, 2000);
++		gpiod_set_value_cansleep(ctx->enable_gpio, 1);
++	}
++	if (ctx->desc->reset_settle_ms)
++		msleep(ctx->desc->reset_settle_ms);
++	else
++		usleep_range(6000, 10000);
+ 
+ 	dsi_ctx.accum_err = ctx->desc->init(ctx);
+ 
+-	mipi_dsi_dcs_exit_sleep_mode_multi(&dsi_ctx);
+-	mipi_dsi_msleep(&dsi_ctx, 120);
+-	mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
++	if (!ctx->desc->init_wakes_up) {
++		mipi_dsi_dcs_exit_sleep_mode_multi(&dsi_ctx);
++		mipi_dsi_msleep(&dsi_ctx, 120);
++		mipi_dsi_dcs_set_display_on_multi(&dsi_ctx);
++	}
+ 	if (dsi_ctx.accum_err)
+ 		goto poweroff;
+ 
+@@ -1310,6 +1536,14 @@ static int hx83102_probe(struct mipi_dsi_device *dsi)
+ 			MIPI_DSI_MODE_LPM;
+ 	ctx->desc = desc;
+ 	ctx->dsi = dsi;
++	if (desc->dsc_init) {
++		ret = desc->dsc_init(&ctx->dsc);
++		if (ret)
++			return dev_err_probe(&dsi->dev, ret, "invalid DSC configuration\n");
++		dsi->dsc = &ctx->dsc;
++	}
++	if (desc->hs_rate)
++		dsi->hs_rate = desc->hs_rate;
+ 	ret = hx83102_panel_add(ctx);
+ 	if (ret < 0)
+ 		return ret;
+@@ -1323,6 +1557,9 @@ static const struct of_device_id hx83102_of_match[] = {
+ 	{ .compatible = "boe,nv110wum-l60",
+ 	.data = &boe_nv110wum_desc
+ 	},
++	{ .compatible = "boe,sycamore-hx83102j",
++	  .data = &boe_sycamore_desc
++	},
+ 	{ .compatible = "csot,pna957qt1-1",
+ 	  .data = &csot_pna957qt1_1_desc
+ 	},
+-- 
+2.56.1
+

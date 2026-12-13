@@ -1,0 +1,58 @@
+From 3794cf840de5c88bf77b150daf7cc92d821686a2 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:15 -0500
+Subject: [PATCH 245/287] arm64: dts: mediatek: mt6835: add the MSDC hosts
+
+MSDC0 is the eMMC host and MSDC1 the host for an SD card slot: their
+registers, top register blocks, interrupts and clocks (the MSDC50_0 and
+MSDC30_1 muxes as sources, the PERI_AO bus clocks and source clock
+gates).
+
+MSDC0 also has to be described on boards that boot from UFS and never use
+it: the bootloader then disables the first "mediatek,mt6835-mmc" node in
+the tree, assuming it is MSDC0, and without it would disable MSDC1.
+---
+ arch/arm64/boot/dts/mediatek/mt6835.dtsi | 27 ++++++++++++++++++++++++
+ 1 file changed, 27 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835.dtsi b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+index a403f3fb3dd5..c9019f0d421c 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835.dtsi
++++ b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+@@ -957,6 +957,33 @@ i2c11: i2c@11281000 {
+ 			status = "disabled";
+ 		};
+ 
++		/*
++		 * The eMMC host. Booting from UFS, the bootloader sets the first
++		 * "mediatek,mt6835-mmc" node it finds to disabled, assuming it is
++		 * this one, so this node has to stay ahead of mmc1.
++		 */
++		mmc0: mmc@11230000 {
++			compatible = "mediatek,mt6835-mmc", "mediatek,mt8183-mmc";
++			reg = <0 0x11230000 0 0x10000>, <0 0x11e70000 0 0x1000>;
++			interrupts = <GIC_SPI 387 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&topckgen CLK_TOP_MSDC50_0_SEL>,
++				 <&pericfg_ao CLK_PERAO_MSDC0_HCLK>,
++				 <&pericfg_ao CLK_PERAO_MSDC0_SRC>;
++			clock-names = "source", "hclk", "source_cg";
++			status = "disabled";
++		};
++
++		mmc1: mmc@11240000 {
++			compatible = "mediatek,mt6835-mmc", "mediatek,mt8183-mmc";
++			reg = <0 0x11240000 0 0x1000>, <0 0x11e80000 0 0x1000>;
++			interrupts = <GIC_SPI 388 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&topckgen CLK_TOP_MSDC30_1_SEL>,
++				 <&pericfg_ao CLK_PERAO_MSDC1_HCLK>,
++				 <&pericfg_ao CLK_PERAO_MSDC1_SRC>;
++			clock-names = "source", "hclk", "source_cg";
++			status = "disabled";
++		};
++
+ 		imp_iic_wrap_c: clock-controller@11282000 {
+ 			compatible = "mediatek,mt6835-imp-iic-wrap-c";
+ 			reg = <0 0x11282000 0 0x1000>;
+-- 
+2.56.1
+

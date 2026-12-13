@@ -1,0 +1,128 @@
+From 748868153fd264cd78a6ce5896f3637ef9f3580f Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Tue, 8 Dec 2026 18:12:30 -0500
+Subject: [PATCH 5/7] gen4m: axi: arm the Wi-Fi IRQs as wake sources only on
+ request, at suspend
+
+glBusSetIrq() armed the wlan interrupt(s) with enable_irq_wake() for the
+life of the driver. On a mainline system without WoWLAN, cfg80211
+disconnects at suspend, and the firmware's replies to that teardown
+arrive in the noirq phase; the armed IRQ then aborted every s2idle
+("PM: Triggering wakeup from IRQ" for wlan0, no sleep).
+
+Register the device as wakeup-capable (sysfs power/wakeup, disabled by
+default) and arm the IRQs in mtk_axi_suspend() only when wakeup is
+enabled, disarming them on resume.
+---
+ gen4m/os/linux/hif/axi/axi.c | 48 ++++++++++++++++++++++++++++--------
+ 1 file changed, 38 insertions(+), 10 deletions(-)
+
+diff --git a/gen4m/os/linux/hif/axi/axi.c b/gen4m/os/linux/hif/axi/axi.c
+index 354e95f..01d97f2 100644
+--- a/gen4m/os/linux/hif/axi/axi.c
++++ b/gen4m/os/linux/hif/axi/axi.c
+@@ -168,6 +168,18 @@ static u64 g_u8CsrOffset;
+ static u32 g_u4CsrSize;
+ static u_int8_t g_fgDriverProbed = FALSE;
+ 
++/*
++ * Wi-Fi interrupts recorded by glBusSetIrq(); 0 means not requested. They are
++ * armed as wake sources only across system suspend, and only when user space
++ * enabled wakeup for the device (sysfs power/wakeup, disabled by default).
++ * Arming them permanently made any firmware event that arrives during the
++ * suspend sequence (e.g. replies to the disconnect cfg80211 issues when no
++ * WoWLAN is configured) abort the suspend.
++ */
++static uint32_t g_u4WakeIrq;
++static uint32_t g_u4WakeIrq1;
++static u_int8_t g_fgWakeArmed;
++
+ /*******************************************************************************
+  *                                 M A C R O S
+  *******************************************************************************
+@@ -459,6 +471,7 @@ static int mtk_axi_probe(struct platform_device *pdev)
+ 	prChipInfo->pdev = (void *) pdev;
+ 
+ 	platform_set_drvdata(pdev, (void *) prDriverData);
++	device_set_wakeup_capable(&pdev->dev, true);
+ 
+ 	axiSetupFwFlavor(pdev, prDriverData);
+ 
+@@ -495,11 +508,31 @@ static void mtk_axi_remove(struct platform_device *pdev)
+ static int mtk_axi_suspend(struct platform_device *pdev,
+ 	pm_message_t state)
+ {
++	g_fgWakeArmed = FALSE;
++	if (!device_may_wakeup(&pdev->dev) || !g_u4WakeIrq)
++		return 0;
++
++	if (enable_irq_wake(g_u4WakeIrq)) {
++		DBGLOG(INIT, WARN, "enable_irq_wake(%u) failed\n",
++		       g_u4WakeIrq);
++		return 0;
++	}
++	if (g_u4WakeIrq1 && enable_irq_wake(g_u4WakeIrq1))
++		DBGLOG(INIT, WARN, "enable_irq_wake(%u) failed\n",
++		       g_u4WakeIrq1);
++	g_fgWakeArmed = TRUE;
+ 	return 0;
+ }
+ 
+ int mtk_axi_resume(struct platform_device *pdev)
+ {
++	if (!g_fgWakeArmed)
++		return 0;
++
++	disable_irq_wake(g_u4WakeIrq);
++	if (g_u4WakeIrq1)
++		disable_irq_wake(g_u4WakeIrq1);
++	g_fgWakeArmed = FALSE;
+ 	return 0;
+ }
+ 
+@@ -692,7 +725,7 @@ int32_t glBusSetIrq(void *pvData, void *pfnIsr, void *pvCookie)
+ #ifdef CONFIG_OF
+ 	struct device_node *node = NULL;
+ #endif
+-	int ret = 0, en_wake_ret = 0;
++	int ret = 0;
+ 
+ 	ASSERT(pvData);
+ 	if (!pvData)
+@@ -734,10 +767,7 @@ int32_t glBusSetIrq(void *pvData, void *pfnIsr, void *pvCookie)
+ 				prHifInfo->u4IrqId, ret);
+ 		goto exit;
+ 	}
+-	en_wake_ret = enable_irq_wake(prHifInfo->u4IrqId);
+-	if (en_wake_ret)
+-		DBGLOG(INIT, INFO, "enable_irq_wake(%u) ERROR(%d)\n",
+-				prHifInfo->u4IrqId, en_wake_ret);
++	g_u4WakeIrq = prHifInfo->u4IrqId;
+ #if (CFG_SUPPORT_CONNINFRA == 1)
+ 	ret = request_threaded_irq(prHifInfo->u4IrqId_1,
+ 		mtk_sw_int_top_handler,
+@@ -750,11 +780,7 @@ int32_t glBusSetIrq(void *pvData, void *pfnIsr, void *pvCookie)
+ 				prHifInfo->u4IrqId_1, ret);
+ 		goto exit;
+ 	}
+-
+-	en_wake_ret = enable_irq_wake(prHifInfo->u4IrqId_1);
+-	if (en_wake_ret)
+-		DBGLOG(INIT, INFO, "enable_irq_wake(%u) ERROR(%d)\n",
+-				prHifInfo->u4IrqId_1, en_wake_ret);
++	g_u4WakeIrq1 = prHifInfo->u4IrqId_1;
+ #endif
+ 
+ exit:
+@@ -794,6 +820,8 @@ void glBusFreeIrq(void *pvData, void *pvCookie)
+ 	prHifInfo = &prGlueInfo->rHifInfo;
+ 	pdev = prHifInfo->pdev;
+ 
++	g_u4WakeIrq = 0;
++	g_u4WakeIrq1 = 0;
+ 	synchronize_irq(prHifInfo->u4IrqId);
+ 	irq_set_affinity_hint(prHifInfo->u4IrqId, NULL);
+ 	free_irq(prHifInfo->u4IrqId, prGlueInfo);
+-- 
+2.56.1
+

@@ -1,0 +1,26 @@
+From 70aba47500acc7244c416b0fe76f0d53eca408cb Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:03 -0500
+Subject: [PATCH 015/287] arm64: dts: mediatek: mt6835: mark the USB controller
+ as having no VBUS input
+
+---
+ arch/arm64/boot/dts/mediatek/mt6835.dtsi | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835.dtsi b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+index 3417cb2e4505..5eede40075ba 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835.dtsi
++++ b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+@@ -194,6 +194,8 @@ ssusb: usb@11201000 {
+ 			interrupts = <GIC_SPI 384 IRQ_TYPE_LEVEL_HIGH 0>;
+ 			phys = <&u2port0 PHY_TYPE_USB2>;
+ 			maximum-speed = "high-speed";
++			/* VBUS is not routed to the controller. */
++			mediatek,force-vbus;
+ 			status = "disabled";
+ 		};
+ 
+-- 
+2.56.1
+

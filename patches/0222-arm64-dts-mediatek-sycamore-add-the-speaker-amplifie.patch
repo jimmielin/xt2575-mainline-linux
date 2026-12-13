@@ -1,0 +1,98 @@
+From 1b711e71174a1b28182a65e25e7b3671a6608078 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:14 -0500
+Subject: [PATCH 222/287] arm64: dts: mediatek: sycamore: add the speaker
+ amplifiers
+
+Enable i2c6 and describe the four AW87391 class-K speaker amplifiers on
+it (0x58-0x5b, chip ID 0xc1 read back on this unit). Their register
+sequences come from the ACF file of the stock vendor partition.
+---
+ .../dts/mediatek/mt6835-lenovo-sycamore.dts   | 57 +++++++++++++++++++
+ 1 file changed, 57 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index f5590b11ef65..4ed314ca6500 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -29,6 +29,7 @@ aliases {
+ 		i2c0 = &i2c0;
+ 		i2c1 = &i2c1;
+ 		i2c3 = &i2c3;
++		i2c6 = &i2c6;
+ 		i2c9 = &i2c9;
+ 	};
+ 
+@@ -302,6 +303,54 @@ charger@6b {
+ 	};
+ };
+ 
++&i2c6 {
++	clock-frequency = <400000>;
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c6_pins>;
++	status = "okay";
++
++	/*
++	 * Four analog class-K speaker amplifiers without enable GPIOs. The
++	 * ACF file from the stock vendor partition carries the same register
++	 * sequences for all four, selected by audio-channel.
++	 */
++	amplifier@58 {
++		compatible = "awinic,aw87391";
++		reg = <0x58>;
++		#sound-dai-cells = <0>;
++		awinic,audio-channel = <0>;
++		firmware-name = "aw87xxx_acf.bin";
++		sound-name-prefix = "Speaker 0";
++	};
++
++	amplifier@59 {
++		compatible = "awinic,aw87391";
++		reg = <0x59>;
++		#sound-dai-cells = <0>;
++		awinic,audio-channel = <1>;
++		firmware-name = "aw87xxx_acf.bin";
++		sound-name-prefix = "Speaker 1";
++	};
++
++	amplifier@5a {
++		compatible = "awinic,aw87391";
++		reg = <0x5a>;
++		#sound-dai-cells = <0>;
++		awinic,audio-channel = <2>;
++		firmware-name = "aw87xxx_acf.bin";
++		sound-name-prefix = "Speaker 2";
++	};
++
++	amplifier@5b {
++		compatible = "awinic,aw87391";
++		reg = <0x5b>;
++		#sound-dai-cells = <0>;
++		awinic,audio-channel = <3>;
++		firmware-name = "aw87xxx_acf.bin";
++		sound-name-prefix = "Speaker 3";
++	};
++};
++
+ &i2c9 {
+ 	clock-frequency = <400000>;
+ 	pinctrl-names = "default";
+@@ -361,6 +410,14 @@ pins-bus {
+ 		};
+ 	};
+ 
++	i2c6_pins: i2c6-pins {
++		pins-bus {
++			pinmux = <PINMUX_GPIO139__FUNC_SCL6>,
++				 <PINMUX_GPIO140__FUNC_SDA6>;
++			bias-pull-up;
++		};
++	};
++
+ 	i2c9_pins: i2c9-pins {
+ 		pins-bus {
+ 			pinmux = <PINMUX_GPIO145__FUNC_SCL9>,
+-- 
+2.56.1
+

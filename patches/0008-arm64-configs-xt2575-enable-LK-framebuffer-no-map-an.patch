@@ -1,0 +1,26 @@
+From 0e34edfe394c37a453754db74852c025221cdfb0 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:03 -0500
+Subject: [PATCH 008/287] arm64: configs: xt2575: enable LK framebuffer no-map
+ and /dev/fb*
+
+---
+ arch/arm64/configs/xt2575_bringup.config | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index 462536ce9015..ce2ba99e3087 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -90,6 +90,8 @@ CONFIG_VT_CONSOLE=y
+ CONFIG_UNIX98_PTYS=y
+ CONFIG_FB=y
+ CONFIG_FB_SIMPLE=y
++CONFIG_FB_DEVICE=y
++CONFIG_MTK_LK_FB_NOMAP=y
+ CONFIG_FRAMEBUFFER_CONSOLE=y
+ CONFIG_FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y
+ CONFIG_FONTS=y
+-- 
+2.56.1
+

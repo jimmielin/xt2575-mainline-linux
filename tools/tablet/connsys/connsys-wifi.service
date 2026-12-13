@@ -1,0 +1,13 @@
+[Unit]
+Description=MT6835 CONNSYS Wi-Fi (out-of-tree MediaTek drivers)
+After=local-fs.target
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=forking
+ExecStart=/usr/local/bin/connsys-up.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

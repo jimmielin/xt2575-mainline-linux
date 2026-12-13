@@ -1,0 +1,27 @@
+From 068a8996afdc18010c87592e61892fa53a418358 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:10 -0500
+Subject: [PATCH 140/287] dt-bindings: spi: mediatek,spi-mt65xx: add MT6835
+
+The MT6835 SPI controllers are the IPM design with pad selection that
+mainline describes as "mediatek,mt6991-spi"; MediaTek's own kernel drives
+them with the same feature set.
+---
+ Documentation/devicetree/bindings/spi/mediatek,spi-mt65xx.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/spi/mediatek,spi-mt65xx.yaml b/Documentation/devicetree/bindings/spi/mediatek,spi-mt65xx.yaml
+index 3bf3eb1f8728..d2afd674e853 100644
+--- a/Documentation/devicetree/bindings/spi/mediatek,spi-mt65xx.yaml
++++ b/Documentation/devicetree/bindings/spi/mediatek,spi-mt65xx.yaml
+@@ -41,6 +41,7 @@ properties:
+           - const: mediatek,spi-ipm
+       - items:
+           - enum:
++              - mediatek,mt6835-spi
+               - mediatek,mt8196-spi
+           - const: mediatek,mt6991-spi
+       - items:
+-- 
+2.56.1
+

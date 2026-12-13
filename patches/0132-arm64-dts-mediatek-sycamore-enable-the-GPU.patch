@@ -1,0 +1,28 @@
+From c7b3cdcfe3ca2770ede50caddb7c06f65a99aaef Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:09 -0500
+Subject: [PATCH 132/287] arm64: dts: mediatek: sycamore: enable the GPU
+
+---
+ arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 22e1ddf97f2f..b34093783e3d 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -181,6 +181,11 @@ &disp_pwm {
+ 	status = "okay";
+ };
+ 
++&gpu {
++	mali-supply = <&mt6319_vbuck3>;
++	status = "okay";
++};
++
+ /*
+  * Battery charging: the fuel gauge and the main charger on i2c3, a second
+  * charger on i2c0.
+-- 
+2.56.1
+

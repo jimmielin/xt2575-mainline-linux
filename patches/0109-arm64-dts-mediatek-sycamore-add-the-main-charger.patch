@@ -1,0 +1,62 @@
+From d3a09962cb688b88516ed6d7f71682623afd484e Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:08 -0500
+Subject: [PATCH 109/287] arm64: dts: mediatek: sycamore: add the main charger
+
+Describe the SC89601D main charger on i2c3 with the bootloader's input
+limits (1.0 A, 4.5 V) and a battery node carrying the bootloader's
+charging program (480 mA up to 4.208 V, 360 mA precharge, 180 mA
+termination), so that probing the charger writes back the values it
+already holds. The charger watchdog stays disabled, as the bootloader
+leaves it. The second SC89601D on i2c0, left with charging disabled, is
+not described.
+---
+ .../dts/mediatek/mt6835-lenovo-sycamore.dts   | 25 +++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 79327221c55d..1795bb55f86c 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -84,6 +84,19 @@ framebuffer0: framebuffer@fcf2b000 {
+ 		};
+ 	};
+ 
++	/*
++	 * The charging limits are the bootloader's charging program, which
++	 * the charger keeps under mainline (its watchdog is off): they are
++	 * more conservative than the cell's ratings, which are not known.
++	 */
++	battery: battery {
++		compatible = "simple-battery";
++		constant-charge-current-max-microamp = <480000>;
++		constant-charge-voltage-max-microvolt = <4208000>;
++		precharge-current-microamp = <360000>;
++		charge-term-current-microamp = <180000>;
++	};
++
+ 	/* The MT6377 PMIC's die and buck converter temperatures */
+ 	pmic_temp: thermal-sensor-pmic {
+ 		compatible = "generic-adc-thermal";
+@@ -173,6 +186,18 @@ fuel-gauge@55 {
+ 		compatible = "mitsumi,mm8013";
+ 		reg = <0x55>;
+ 	};
++
++	/*
++	 * The main charger; a second SC89601D on i2c0, which the bootloader
++	 * leaves with charging disabled, is not described.
++	 */
++	charger@6b {
++		compatible = "southchip,sc89601d", "ti,bq25601";
++		reg = <0x6b>;
++		input-voltage-limit-microvolt = <4500000>;
++		input-current-limit-microamp = <1000000>;
++		monitored-battery = <&battery>;
++	};
+ };
+ 
+ &pio {
+-- 
+2.56.1
+

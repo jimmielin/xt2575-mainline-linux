@@ -1,0 +1,29 @@
+From 6b77fbf34bf70184e3f364f2d83974ace9372284 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:07 -0500
+Subject: [PATCH 095/287] arm64: configs: xt2575: build the PMIC keys in
+
+Loading the keys driver by hand showed the PMIC interrupt path quiet
+(boot 48). Built in, the keys also work after the hand-over to the root
+filesystem, whose module tree does not match this kernel.
+---
+ arch/arm64/configs/xt2575_bringup.config | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index f2eecc14e42a..db518b4fd14c 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -234,6 +234,6 @@ CONFIG_RTC_INTF_SYSFS=y
+ CONFIG_RTC_INTF_PROC=y
+ CONFIG_RTC_INTF_DEV=y
+ CONFIG_RTC_DRV_MT6397=y
+-# The PMIC keys are a module for now: loading it is what first unmasks a
+-# PMIC interrupt, which bring-up does by hand ("pmic" in the ramdisk shell).
+-CONFIG_KEYBOARD_MTK_PMIC=m
++# Built in, so the keys also work after the hand-over to the root
++# filesystem (whose module tree does not match this kernel).
++CONFIG_KEYBOARD_MTK_PMIC=y
+-- 
+2.56.1
+

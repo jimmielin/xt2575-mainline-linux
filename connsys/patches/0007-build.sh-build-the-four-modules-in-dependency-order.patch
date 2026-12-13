@@ -1,0 +1,38 @@
+From b26f5e3c1022a1fb3fdb09da54710795f395a25c Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:22:03 -0500
+Subject: [PATCH 7/7] build.sh: build the four modules in dependency order
+
+wmt_drv links against btif_drv's exports and wmt_chrdev_wifi against
+wmt_drv's, so each build needs the previous Module.symvers.
+---
+ build.sh | 17 +++++++++++++++++
+ 1 file changed, 17 insertions(+)
+ create mode 100755 build.sh
+
+diff --git a/build.sh b/build.sh
+new file mode 100755
+index 0000000..f41ca97
+--- /dev/null
++++ b/build.sh
+@@ -0,0 +1,17 @@
++#!/bin/bash
++# SPDX-License-Identifier: GPL-2.0-or-later
++# Build the four CONNSYS Wi-Fi modules in dependency order against a built
++# xt2575-mainline kernel: btif_drv, wmt_drv (needs btif's symbols),
++# wmt_chrdev_wifi (needs wmt's), then the gen4m Wi-Fi driver.
++# BUILD is the kernel's O= build directory (default: ../build).
++set -e
++P=$(cd "$(dirname "$0")" && pwd)
++B=${BUILD:-$P/../build}
++m() {
++	d=$1; shift
++	make -C "$B" ARCH=arm64 LLVM=1 M="$P/$d" "$@" modules -j"$(nproc)"
++}
++m btif
++m wmt KBUILD_EXTRA_SYMBOLS="$P/btif/Module.symvers"
++m wlan-adaptor KBUILD_EXTRA_SYMBOLS="$P/wmt/Module.symvers"
++BUILD=$B "$P/build-gen4m.sh"
+-- 
+2.56.1
+

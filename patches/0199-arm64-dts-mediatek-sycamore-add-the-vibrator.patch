@@ -1,0 +1,68 @@
+From 37f9bee59c3f24c473053597dfa2d4f6172224e7 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:13 -0500
+Subject: [PATCH 199/287] arm64: dts: mediatek: sycamore: add the vibrator
+
+The vibration motor is switched by GPIO170; the vendor firmware also
+turns the MT6377 VIBR LDO on, at 2.8 V, while it vibrates. Describe it
+as a gpio-vibrator with VIBR as its supply.
+---
+ .../dts/mediatek/mt6835-lenovo-sycamore.dts   | 28 +++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 91ad8ffccdf2..8f06d07b1169 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -81,6 +81,19 @@ backlight: backlight {
+ 		pwms = <&disp_pwm 0 31505>;
+ 	};
+ 
++	/*
++	 * Vibration motor, switched by GPIO170: driving it high runs the motor
++	 * even with VIBR off. The vendor firmware also turns the MT6377 VIBR
++	 * LDO on while vibrating, which is kept as the supply.
++	 */
++	vibrator {
++		compatible = "gpio-vibrator";
++		enable-gpios = <&pio 170 GPIO_ACTIVE_HIGH>;
++		vcc-supply = <&mt6377_vibr>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&vibrator_pins>;
++	};
++
+ 	/* MT6377 VIO18, always on; the panel's logic supply. */
+ 	vio18: regulator-vio18 {
+ 		compatible = "regulator-fixed";
+@@ -349,6 +362,13 @@ pins-int {
+ 			input-enable;
+ 		};
+ 	};
++	vibrator_pins: vibrator-pins {
++		pins-en {
++			pinmux = <PINMUX_GPIO170__FUNC_GPIO170>;
++			output-low;
++		};
++	};
++
+ 
+ 	spi3_pins: spi3-pins {
+ 		pins-bus {
+@@ -502,6 +522,14 @@ mt6377_vcn33_2: vcn33-2 {
+ 				regulator-min-microvolt = <2800000>;
+ 				regulator-max-microvolt = <3300000>;
+ 			};
++
++			/* The vibrator's supply, at the vendor's 2.8 V. */
++			mt6377_vibr: vibr {
++				regulator-name = "vibr";
++				regulator-min-microvolt = <2800000>;
++				regulator-max-microvolt = <2800000>;
++				regulator-enable-ramp-delay = <200>;
++			};
+ 		};
+ 
+ 		/*
+-- 
+2.56.1
+

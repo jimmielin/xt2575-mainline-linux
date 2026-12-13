@@ -1,0 +1,40 @@
+From 860f98af487d16871be8060ffb3e29644a48761e Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:21:09 -0500
+Subject: [PATCH 6/7] build-gen4m.sh: create the faketop links; BUILD selects
+ the kernel build directory
+
+gen4m's Kbuild looks for the WMT and Wi-Fi adaptor headers under the
+Android tree layout below $(TOP). The faketop/ links that provide it
+were made by hand outside the tree, so a fresh checkout could not build
+gen4m; the script now creates them, relative to the tree.
+---
+ build-gen4m.sh | 11 ++++++++++-
+ 1 file changed, 10 insertions(+), 1 deletion(-)
+
+diff --git a/build-gen4m.sh b/build-gen4m.sh
+index 845d3cc..ecd8080 100755
+--- a/build-gen4m.sh
++++ b/build-gen4m.sh
+@@ -1,8 +1,17 @@
+ #!/bin/bash
+ # Build the gen4m Wi-Fi driver for MT6835 (SOC2_1X1, AXI, CONNAC 1.0) with the
+ # options of the stock build (Android.mk: wlan_drv_gen4m_6835).
++# BUILD is the kernel's O= build directory (default: ../build); build btif,
++# wmt and wlan-adaptor first, for their Module.symvers.
+ P=$(cd "$(dirname "$0")" && pwd)
+-make -C "$P/../build" ARCH=arm64 LLVM=1 M="$P/gen4m" \
++# gen4m's Kbuild finds the WMT and Wi-Fi adaptor headers under the Android
++# tree layout, $(TOP)/vendor/mediatek/kernel_modules/connectivity/...; point
++# that layout at the directories of this tree.
++C=$P/faketop/vendor/mediatek/kernel_modules/connectivity
++mkdir -p "$C/wlan"
++ln -sfn ../../../../../wmt "$C/common"
++ln -sfn ../../../../../../wlan-adaptor "$C/wlan/adaptor"
++make -C "${BUILD:-$P/../build}" ARCH=arm64 LLVM=1 M="$P/gen4m" \
+ 	TOP="$P/faketop" \
+ 	KBUILD_EXTRA_SYMBOLS="$P/wmt/Module.symvers $P/wlan-adaptor/Module.symvers" \
+ 	CONFIG_MTK_COMBO_WIFI_HIF=axi MODULE_NAME=wlan_drv_gen4m_6835 \
+-- 
+2.56.1
+

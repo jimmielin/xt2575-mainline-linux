@@ -1,0 +1,129 @@
+From f3bc3cae9634a2b5bc60b7587a853b29aad4e7f7 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:07 -0500
+Subject: [PATCH 099/287] arm64: dts: mediatek: mt6835: add the cluster off
+ idle state
+
+The vendor firmware's PSCI cluster power-down state (power state
+0x1010001, latencies from the vendor device tree).
+---
+ arch/arm64/boot/dts/mediatek/mt6835.dtsi | 40 +++++++++++++++++-------
+ 1 file changed, 29 insertions(+), 11 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835.dtsi b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+index 57ddcc19c626..b62ad9cfa965 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835.dtsi
++++ b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+@@ -62,7 +62,7 @@ cpu0: cpu@0 {
+ 			compatible = "arm,cortex-a55";
+ 			reg = <0x000>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&cpu_off_l>;
++			cpu-idle-states = <&cpu_off_l &cluster_off_l>;
+ 			performance-domains = <&performance 0>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -72,7 +72,7 @@ cpu1: cpu@100 {
+ 			compatible = "arm,cortex-a55";
+ 			reg = <0x100>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&cpu_off_l>;
++			cpu-idle-states = <&cpu_off_l &cluster_off_l>;
+ 			performance-domains = <&performance 0>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -82,7 +82,7 @@ cpu2: cpu@200 {
+ 			compatible = "arm,cortex-a55";
+ 			reg = <0x200>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&cpu_off_l>;
++			cpu-idle-states = <&cpu_off_l &cluster_off_l>;
+ 			performance-domains = <&performance 0>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -92,7 +92,7 @@ cpu3: cpu@300 {
+ 			compatible = "arm,cortex-a55";
+ 			reg = <0x300>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&cpu_off_l>;
++			cpu-idle-states = <&cpu_off_l &cluster_off_l>;
+ 			performance-domains = <&performance 0>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -102,7 +102,7 @@ cpu4: cpu@400 {
+ 			compatible = "arm,cortex-a55";
+ 			reg = <0x400>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&cpu_off_l>;
++			cpu-idle-states = <&cpu_off_l &cluster_off_l>;
+ 			performance-domains = <&performance 0>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -112,7 +112,7 @@ cpu5: cpu@500 {
+ 			compatible = "arm,cortex-a55";
+ 			reg = <0x500>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&cpu_off_l>;
++			cpu-idle-states = <&cpu_off_l &cluster_off_l>;
+ 			performance-domains = <&performance 0>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -122,7 +122,7 @@ cpu6: cpu@600 {
+ 			compatible = "arm,cortex-a76";
+ 			reg = <0x600>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&cpu_off_b>;
++			cpu-idle-states = <&cpu_off_b &cluster_off_b>;
+ 			performance-domains = <&performance 1>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -132,7 +132,7 @@ cpu7: cpu@700 {
+ 			compatible = "arm,cortex-a76";
+ 			reg = <0x700>;
+ 			enable-method = "psci";
+-			cpu-idle-states = <&cpu_off_b>;
++			cpu-idle-states = <&cpu_off_b &cluster_off_b>;
+ 			performance-domains = <&performance 1>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -174,9 +174,9 @@ core7 {
+ 		};
+ 
+ 		/*
+-		 * PSCI power states of the vendor firmware. Only the per-core
+-		 * off state so far; the deeper ones also involve the cluster and
+-		 * the system power manager.
++		 * PSCI power states of the vendor firmware: core off and cluster
++		 * off. The deeper MCUSYS and system states also involve the
++		 * system power manager and are not described.
+ 		 */
+ 		idle-states {
+ 			entry-method = "psci";
+@@ -198,6 +198,24 @@ cpu_off_b: cpu-off-b {
+ 				exit-latency-us = <100>;
+ 				min-residency-us = <1400>;
+ 			};
++
++			cluster_off_l: cluster-off-l {
++				compatible = "arm,idle-state";
++				arm,psci-suspend-param = <0x01010001>;
++				local-timer-stop;
++				entry-latency-us = <100>;
++				exit-latency-us = <250>;
++				min-residency-us = <2100>;
++			};
++
++			cluster_off_b: cluster-off-b {
++				compatible = "arm,idle-state";
++				arm,psci-suspend-param = <0x01010001>;
++				local-timer-stop;
++				entry-latency-us = <100>;
++				exit-latency-us = <250>;
++				min-residency-us = <1900>;
++			};
+ 		};
+ 	};
+ 
+-- 
+2.56.1
+

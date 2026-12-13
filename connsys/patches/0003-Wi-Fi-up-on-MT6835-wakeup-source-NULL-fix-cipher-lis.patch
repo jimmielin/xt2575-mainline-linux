@@ -1,0 +1,210 @@
+From fb7cb15b424c9943985aa32822d067a618506e14 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Tue, 8 Dec 2026 13:44:30 -0500
+Subject: [PATCH 3/7] Wi-Fi up on MT6835: wakeup-source NULL fix, cipher list
+ dedup, eth_hw_addr_set, init error path
+
+---
+ gen4m/os/linux/gl_bow.c          |  2 +-
+ gen4m/os/linux/gl_cfg80211.c     |  3 +--
+ gen4m/os/linux/gl_init.c         | 46 +++++++++++++++++++++++++++-----
+ gen4m/os/linux/gl_kal.c          |  3 +--
+ gen4m/os/linux/gl_nan.c          |  2 +-
+ gen4m/os/linux/gl_p2p.c          |  4 +--
+ gen4m/os/linux/gl_p2p_cfg80211.c |  2 +-
+ wmt/common_main/linux/osal.c     |  3 ++-
+ 8 files changed, 49 insertions(+), 16 deletions(-)
+
+diff --git a/gen4m/os/linux/gl_bow.c b/gen4m/os/linux/gl_bow.c
+index 5941e32..b4d7577 100644
+--- a/gen4m/os/linux/gl_bow.c
++++ b/gen4m/os/linux/gl_bow.c
+@@ -1023,7 +1023,7 @@ u_int8_t kalInitBowDevice(struct GLUE_INFO *prGlueInfo, const char *prDevName)
+ 		/* 1.2 fill hardware address */
+ 		COPY_MAC_ADDR(rMacAddr, prAdapter->rMyMacAddr);
+ 		rMacAddr[0] |= 0x2;	/* change to local administrated address */
+-		kalMemCopy(prGlueInfo->rBowInfo.prDevHandler->dev_addr, rMacAddr, ETH_ALEN);
++		eth_hw_addr_set(prGlueInfo->rBowInfo.prDevHandler, rMacAddr);
+ 		kalMemCopy(prGlueInfo->rBowInfo.prDevHandler->perm_addr,
+ 			   prGlueInfo->rBowInfo.prDevHandler->dev_addr, ETH_ALEN);
+ 
+diff --git a/gen4m/os/linux/gl_cfg80211.c b/gen4m/os/linux/gl_cfg80211.c
+index b79c1da..789b08e 100644
+--- a/gen4m/os/linux/gl_cfg80211.c
++++ b/gen4m/os/linux/gl_cfg80211.c
+@@ -6938,8 +6938,7 @@ struct wireless_dev *mtk_cfg80211_add_iface(struct wiphy *wiphy,
+ 		DBGLOG(INIT, WARN, "set MAC%f addr fail 0x%x\n",
+ 			ucAisIndex, rStatus);
+ 	} else {
+-		kalMemCopy(prDevHandler->dev_addr,
+-			&MacAddr.sa_data, ETH_ALEN);
++		eth_hw_addr_set(prDevHandler, (const u8 *)MacAddr.sa_data);
+ 		kalMemCopy(prDevHandler->perm_addr,
+ 			prDevHandler->dev_addr, ETH_ALEN);
+ #if CFG_SHOW_MACADDR_SOURCE
+diff --git a/gen4m/os/linux/gl_init.c b/gen4m/os/linux/gl_init.c
+index 19a2ea7..4f4c1af 100644
+--- a/gen4m/os/linux/gl_init.c
++++ b/gen4m/os/linux/gl_init.c
+@@ -2891,7 +2891,7 @@ static int wlanSetMacAddress(struct net_device *ndev, void *addr)
+ #endif
+ 	}
+ 
+-	COPY_MAC_ADDR(ndev->dev_addr, sa->sa_data);
++	eth_hw_addr_set(ndev, sa->sa_data);
+ 
+ 	return WLAN_STATUS_SUCCESS;
+ }				/* end of wlanSetMacAddr() */
+@@ -3469,6 +3469,7 @@ static uint8_t wlanNvramBufHandler(void *ctx,
+ 
+ static void wlanCreateWirelessDevice(void)
+ {
++	int i4WiphyRet;
+ 	struct wiphy *prWiphy = NULL;
+ 	struct wireless_dev *prWdev[KAL_AIS_NUM] = {NULL};
+ 	unsigned int u4SupportSchedScanFlag = 0;
+@@ -3665,8 +3666,31 @@ static void wlanCreateWirelessDevice(void)
+ 	prWiphy->features |= NL80211_FEATURE_QUIET;
+ #endif
+ 
+-	if (wiphy_register(prWiphy) < 0) {
+-		DBGLOG(INIT, ERROR, "wiphy_register error\n");
++	{
++		/*
++		 * cfg80211 rejects a cipher list with repeated entries; the
++		 * list built above can carry unused (zero) slots, so keep
++		 * each suite once, in order.
++		 */
++		static u32 cipher_suites[ARRAY_SIZE(mtk_cipher_suites)];
++		int a, b, n = 0;
++
++		for (a = 0; a < prWiphy->n_cipher_suites; a++) {
++			u32 c = prWiphy->cipher_suites[a];
++
++			if (!c)
++				continue;
++			for (b = 0; b < n && cipher_suites[b] != c; b++)
++				;
++			if (b == n && n < ARRAY_SIZE(cipher_suites))
++				cipher_suites[n++] = c;
++		}
++		prWiphy->cipher_suites = cipher_suites;
++		prWiphy->n_cipher_suites = n;
++	}
++	i4WiphyRet = wiphy_register(prWiphy);
++	if (i4WiphyRet < 0) {
++		DBGLOG(INIT, ERROR, "wiphy_register error %d\n", i4WiphyRet);
+ 		goto free_glue_info;
+ 	}
+ 	prWdev[u4Idx]->wiphy = prWiphy;
+@@ -6044,8 +6068,7 @@ static int32_t wlanOnPreNetRegister(struct GLUE_INFO *prGlueInfo,
+ 				DBGLOG(INIT, WARN, "set MAC%f addr fail 0x%x\n",
+ 								i, rStatus);
+ 			} else {
+-				kalMemCopy(ndev->dev_addr,
+-					&MacAddr.sa_data, ETH_ALEN);
++				eth_hw_addr_set(ndev, (const u8 *)MacAddr.sa_data);
+ 				kalMemCopy(ndev->perm_addr,
+ 					ndev->dev_addr,	ETH_ALEN);
+ #if CFG_SHOW_MACADDR_SOURCE
+@@ -7469,8 +7492,19 @@ static int initWlan(void)
+ #endif
+ 
+ 	wlanCreateWirelessDevice();
+-	if (gprWdev[0] == NULL)
++	if (gprWdev[0] == NULL) {
++		/* Undo the registrations above so a failed load leaves no
++		 * callbacks into the unloaded module behind.
++		 */
++#if WLAN_INCLUDE_SYS
++		sysUninitSysFs();
++#endif
++#if WLAN_INCLUDE_PROC
++		procUninitProcFs();
++#endif
++		wlanUnregisterNetdevNotifier();
+ 		return -ENOMEM;
++	}
+ 
+ 	WIPHY_PRIV(wlanGetWiphy(), prGlueInfo);
+ 	if (gprWdev[0])
+diff --git a/gen4m/os/linux/gl_kal.c b/gen4m/os/linux/gl_kal.c
+index 25d63a7..5b72a66 100644
+--- a/gen4m/os/linux/gl_kal.c
++++ b/gen4m/os/linux/gl_kal.c
+@@ -958,8 +958,7 @@ void kalUpdateMACAddress(struct GLUE_INFO *prGlueInfo,
+ 
+ 	if (UNEQUAL_MAC_ADDR(prGlueInfo->prDevHandler->dev_addr,
+ 			     pucMacAddr))
+-		memcpy(prGlueInfo->prDevHandler->dev_addr, pucMacAddr,
+-		       PARAM_MAC_ADDR_LEN);
++		eth_hw_addr_set(prGlueInfo->prDevHandler, pucMacAddr);
+ }
+ 
+ #if CFG_TCP_IP_CHKSUM_OFFLOAD
+diff --git a/gen4m/os/linux/gl_nan.c b/gen4m/os/linux/gl_nan.c
+index 6de3b12..ec53de9 100644
+--- a/gen4m/os/linux/gl_nan.c
++++ b/gen4m/os/linux/gl_nan.c
+@@ -760,7 +760,7 @@ glRegisterNAN(struct GLUE_INFO *prGlueInfo, const char *prDevName)
+ 
+ 	/* change to local administrated address */
+ 	rRandMacAddr[0] ^= (eRole + 1) << 3;
+-	kalMemCopy(prNanDev->dev_addr, rRandMacAddr, ETH_ALEN);
++	eth_hw_addr_set(prNanDev, rRandMacAddr);
+ 	kalMemCopy(prNanDev->perm_addr, prNanDev->dev_addr, ETH_ALEN);
+ 
+ 	if (glSetupNAN(prGlueInfo, prNanWdev, prNanDev, eRole) != 0) {
+diff --git a/gen4m/os/linux/gl_p2p.c b/gen4m/os/linux/gl_p2p.c
+index 402d290..b35bb4d 100644
+--- a/gen4m/os/linux/gl_p2p.c
++++ b/gen4m/os/linux/gl_p2p.c
+@@ -1417,7 +1417,7 @@ u_int8_t glRegisterP2P(struct GLUE_INFO *prGlueInfo, const char *prDevName,
+ 			"Set p2p role[%d] mac to " MACSTR " fgIsApMode(%d)\n",
+ 			i, MAC2STR(rMacAddr), fgIsApMode);
+ 
+-		kalMemCopy(prP2pDev->dev_addr, rMacAddr, ETH_ALEN);
++		eth_hw_addr_set(prP2pDev, rMacAddr);
+ 		kalMemCopy(prP2pDev->perm_addr, prP2pDev->dev_addr, ETH_ALEN);
+ 
+ 		if (glSetupP2P(prGlueInfo, prP2pWdev, prP2pDev, i,
+@@ -2345,7 +2345,7 @@ skip_role:
+ 		return -EINVAL;
+ 	}
+ 
+-	COPY_MAC_ADDR(prDev->dev_addr, sa->sa_data);
++	eth_hw_addr_set(prDev, sa->sa_data);
+ 
+ 	if ((prP2pInfo->prDevHandler == prDev)
+ 		&& mtk_IsP2PNetDevice(prGlueInfo, prDev)) {
+diff --git a/gen4m/os/linux/gl_p2p_cfg80211.c b/gen4m/os/linux/gl_p2p_cfg80211.c
+index c61491a..8492428 100644
+--- a/gen4m/os/linux/gl_p2p_cfg80211.c
++++ b/gen4m/os/linux/gl_p2p_cfg80211.c
+@@ -503,7 +503,7 @@ struct wireless_dev *mtk_p2p_cfg80211_add_iface(struct wiphy *wiphy,
+ 			|| type == NL80211_IFTYPE_P2P_GO)) {
+ 			rMacAddr[0] = gPrP2pDev[0]->dev_addr[0];
+ 		}
+-		kalMemCopy(prNewNetDevice->dev_addr, rMacAddr, ETH_ALEN);
++		eth_hw_addr_set(prNewNetDevice, rMacAddr);
+ 		kalMemCopy(prNewNetDevice->perm_addr, rMacAddr, ETH_ALEN);
+ 
+ 		DBGLOG(P2P, INFO,
+diff --git a/wmt/common_main/linux/osal.c b/wmt/common_main/linux/osal.c
+index 984f385..a19fd05 100644
+--- a/wmt/common_main/linux/osal.c
++++ b/wmt/common_main/linux/osal.c
+@@ -1294,8 +1294,9 @@ INT32 osal_wake_lock_count(P_OSAL_WAKE_LOCK pLock)
+ 	if (!pLock)
+ 		return -1;
+ 
++	/* Without CONFIG_PM_SLEEP there is no wakeup source (NULL). */
+ 	if (pLock->init_flag == 1)
+-		count = pLock->wake_lock->active;
++		count = pLock->wake_lock ? pLock->wake_lock->active : 0;
+ 	else
+ 		pr_info("%s: wake_lock is not initialized!\n", __func__);
+ 
+-- 
+2.56.1
+

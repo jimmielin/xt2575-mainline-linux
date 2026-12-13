@@ -1,0 +1,79 @@
+From 8b8eda30ce54a3655e20dd95da3f700c0be104a5 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:04 -0500
+Subject: [PATCH 038/287] soc: mediatek: mtk-lk-fb: clear LK's last screen
+ before the console starts
+
+fbcon only redraws the cells it writes, so LK's logo and boot-state text
+stayed visible around the console. Clear the buffer once, from an arch
+initcall, before simple-framebuffer probes.
+---
+ drivers/soc/mediatek/mtk-lk-fb.c | 34 +++++++++++++++++++++++++++++++-
+ 1 file changed, 33 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/soc/mediatek/mtk-lk-fb.c b/drivers/soc/mediatek/mtk-lk-fb.c
+index adf475350625..ba7fa918470f 100644
+--- a/drivers/soc/mediatek/mtk-lk-fb.c
++++ b/drivers/soc/mediatek/mtk-lk-fb.c
+@@ -13,15 +13,24 @@
+  * range as no-map before the linear map is built. The range is taken from
+  * LK's /chosen properties atag,videolfb-fb_base_h, atag,videolfb-fb_base_l
+  * and atag,videolfb-vramSize.
++ *
++ * The buffer still holds LK's last screen (logo, boot-state warning). fbcon
++ * only redraws the cells it writes to, so that text would stay visible
++ * around the console; the range is therefore cleared once, before the
++ * framebuffer drivers probe.
+  */
+ 
+ #define pr_fmt(fmt) "mtk-lk-fb: " fmt
+ 
+ #include <linux/init.h>
++#include <linux/io.h>
+ #include <linux/memblock.h>
+ #include <linux/of_fdt.h>
+ #include <linux/printk.h>
+ 
++static phys_addr_t lk_fb_base __initdata;
++static u32 lk_fb_size __initdata;
++
+ static bool __init chosen_u32(int node, const char *name, u32 *val)
+ {
+ 	const __be32 *prop;
+@@ -53,9 +62,32 @@ static int __init mtk_lk_fb_nomap(char *unused)
+ 	ret = memblock_mark_nomap(base, size);
+ 	if (ret)
+ 		pr_err("cannot mark %pa+%#x no-map: %d\n", &base, size, ret);
+-	else
++	else {
+ 		pr_info("%pa+%#x marked no-map\n", &base, size);
++		lk_fb_base = base;
++		lk_fb_size = size;
++	}
+ 
+ 	return 0;
+ }
+ early_param("mtk_lk_fb_nomap", mtk_lk_fb_nomap);
++
++static int __init mtk_lk_fb_clear(void)
++{
++	void __iomem *fb;
++
++	if (!lk_fb_size)
++		return 0;
++
++	fb = ioremap_wc(lk_fb_base, lk_fb_size);
++	if (!fb) {
++		pr_warn("cannot map the framebuffer to clear it\n");
++		return 0;
++	}
++	memset_io(fb, 0, lk_fb_size);
++	iounmap(fb);
++
++	return 0;
++}
++/* Before simple-framebuffer and fbcon (device initcalls) take over. */
++arch_initcall(mtk_lk_fb_clear);
+-- 
+2.56.1
+

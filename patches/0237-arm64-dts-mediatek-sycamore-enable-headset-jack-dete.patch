@@ -1,0 +1,32 @@
+From baa13088d12ebe4cd2dc52ac1f46aa563ca39f70 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:15 -0500
+Subject: [PATCH 237/287] arm64: dts: mediatek: sycamore: enable headset jack
+ detection
+
+Give the MT6377 codec its accessory detection interrupts and the ACCDET
+channel of the PMIC's auxiliary ADC for the headset buttons.
+---
+ arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 14e7ebddd799..182541753b73 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -596,6 +596,12 @@ mt6377_codec: audio-codec {
+ 			compatible = "mediatek,mt6377-sound";
+ 			#sound-dai-cells = <1>;
+ 			vaud28-supply = <&mt6377_vaud28>;
++			/* 3.5 mm jack detection and headset buttons */
++			interrupts-extended = <&pmic 129 IRQ_TYPE_LEVEL_HIGH>,
++					      <&pmic 130 IRQ_TYPE_LEVEL_HIGH>;
++			interrupt-names = "accdet", "accdet-eint0";
++			io-channels = <&pmic_adc MT6377_AUXADC_ACCDET>;
++			io-channel-names = "accdet";
+ 			/* three AC-coupled analog microphones */
+ 			mediatek,mic-type-0 = <1>;
+ 			mediatek,mic-type-1 = <1>;
+-- 
+2.56.1
+

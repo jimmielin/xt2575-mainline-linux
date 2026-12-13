@@ -1,0 +1,71 @@
+From 0cc38976cbcdd86cb95c6a3ceee7e456f4795aae Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:06 -0500
+Subject: [PATCH 068/287] dt-bindings: mfd: add MediaTek MT6377 SPMI PMIC
+
+Add a binding for the MT6377, the main PMIC of MT6835 based devices. Its function blocks will be described as child nodes; for now the binding only covers the PMIC itself.
+---
+ .../bindings/mfd/mediatek,mt6377.yaml         | 51 +++++++++++++++++++
+ 1 file changed, 51 insertions(+)
+ create mode 100644 Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
+
+diff --git a/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml b/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
+new file mode 100644
+index 000000000000..3865c682413c
+--- /dev/null
++++ b/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
+@@ -0,0 +1,51 @@
++# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
++%YAML 1.2
++---
++$id: http://devicetree.org/schemas/mfd/mediatek,mt6377.yaml#
++$schema: http://devicetree.org/meta-schemas/core.yaml#
++
++title: MediaTek MT6377 SPMI PMIC
++
++maintainers:
++  - Haipeng Lin <jimmie.lin@gmail.com>
++
++description:
++  The MT6377 is the main power management IC of MediaTek MT6835 based
++  devices, connected over SPMI. Besides its buck and LDO regulators it has
++  an RTC, an auxiliary ADC, power and home key inputs and an accessory
++  detection block; their functions are described as child nodes.
++
++properties:
++  compatible:
++    const: mediatek,mt6377
++
++  reg:
++    maxItems: 1
++
++  "#address-cells":
++    const: 1
++
++  "#size-cells":
++    const: 0
++
++required:
++  - compatible
++  - reg
++
++additionalProperties: false
++
++examples:
++  - |
++    #include <dt-bindings/spmi/spmi.h>
++
++    spmi {
++        #address-cells = <2>;
++        #size-cells = <0>;
++
++        pmic@4 {
++            compatible = "mediatek,mt6377";
++            reg = <0x4 SPMI_USID>;
++            #address-cells = <1>;
++            #size-cells = <0>;
++        };
++    };
+-- 
+2.56.1
+

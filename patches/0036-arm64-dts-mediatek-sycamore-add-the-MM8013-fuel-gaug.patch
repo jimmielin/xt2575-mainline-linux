@@ -1,0 +1,29 @@
+From fa8e4ce7d5257ec05abb9084b4b5c99a9d18167d Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:04 -0500
+Subject: [PATCH 036/287] arm64: dts: mediatek: sycamore: add the MM8013 fuel
+ gauge
+
+---
+ arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 92755ab51f8b..69e4cd68c6a6 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -116,6 +116,11 @@ &i2c3 {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&i2c3_pins>;
+ 	status = "okay";
++
++	fuel-gauge@55 {
++		compatible = "mitsumi,mm8013";
++		reg = <0x55>;
++	};
+ };
+ 
+ &pio {
+-- 
+2.56.1
+

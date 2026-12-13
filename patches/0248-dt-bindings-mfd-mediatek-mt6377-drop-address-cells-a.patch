@@ -1,0 +1,41 @@
+From eed2f0062ec12f980b95c11175efa2f0e76a574c Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:15 -0500
+Subject: [PATCH 248/287] dt-bindings: mfd: mediatek,mt6377: drop
+ #address-cells and #size-cells
+
+None of the PMIC's child nodes has a reg property, so the cell counts
+describe nothing (dtc warns about them with W=1).
+---
+ .../devicetree/bindings/mfd/mediatek,mt6377.yaml          | 8 --------
+ 1 file changed, 8 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml b/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
+index 4177abcf7137..7a9edbf0d98f 100644
+--- a/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
++++ b/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
+@@ -31,12 +31,6 @@ properties:
+   "#interrupt-cells":
+     const: 2
+ 
+-  "#address-cells":
+-    const: 1
+-
+-  "#size-cells":
+-    const: 0
+-
+   adc:
+     type: object
+     $ref: /schemas/iio/adc/mediatek,mt6359-auxadc.yaml#
+@@ -112,8 +106,6 @@ examples:
+             interrupts = <0x4 0 IRQ_TYPE_LEVEL_HIGH>;
+             interrupt-controller;
+             #interrupt-cells = <2>;
+-            #address-cells = <1>;
+-            #size-cells = <0>;
+ 
+             adc {
+                 compatible = "mediatek,mt6377-auxadc";
+-- 
+2.56.1
+

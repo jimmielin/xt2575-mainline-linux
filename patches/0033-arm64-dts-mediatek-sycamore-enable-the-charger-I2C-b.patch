@@ -1,0 +1,78 @@
+From 46dd04e1c39181c883af49358ef6251b314ad10e Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:04 -0500
+Subject: [PATCH 033/287] arm64: dts: mediatek: sycamore: enable the charger
+ I2C buses
+
+---
+ .../dts/mediatek/mt6835-lenovo-sycamore.dts   | 43 +++++++++++++++++++
+ 1 file changed, 43 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 2e8e36573b94..92755ab51f8b 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -14,6 +14,8 @@
+ 
+ #include "mt6835.dtsi"
+ 
++#include "mt6835-pinfunc.h"
++
+ #include <dt-bindings/gpio/gpio.h>
+ #include <dt-bindings/input/input.h>
+ 
+@@ -22,6 +24,11 @@ / {
+ 	chassis-type = "tablet";
+ 	compatible = "lenovo,sycamore", "mediatek,mt6835";
+ 
++	aliases {
++		i2c0 = &i2c0;
++		i2c3 = &i2c3;
++	};
++
+ 	/*
+ 	 * Two hall-effect sensors (low when a magnet is near), presumably for
+ 	 * the folio cover and the keyboard dock; which is which has not been
+@@ -92,3 +99,39 @@ &u2port0 {
+ 	mediatek,eye-term = <5>;
+ 	mediatek,discth = <9>;
+ };
++
++/*
++ * Battery charging: the fuel gauge and the main charger on i2c3, a second
++ * charger on i2c0.
++ */
++&i2c0 {
++	clock-frequency = <400000>;
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c0_pins>;
++	status = "okay";
++};
++
++&i2c3 {
++	clock-frequency = <400000>;
++	pinctrl-names = "default";
++	pinctrl-0 = <&i2c3_pins>;
++	status = "okay";
++};
++
++&pio {
++	i2c0_pins: i2c0-pins {
++		pins-bus {
++			pinmux = <PINMUX_GPIO127__FUNC_SCL0>,
++				 <PINMUX_GPIO128__FUNC_SDA0>;
++			bias-pull-up;
++		};
++	};
++
++	i2c3_pins: i2c3-pins {
++		pins-bus {
++			pinmux = <PINMUX_GPIO133__FUNC_SCL3>,
++				 <PINMUX_GPIO134__FUNC_SDA3>;
++			bias-pull-up;
++		};
++	};
++};
+-- 
+2.56.1
+

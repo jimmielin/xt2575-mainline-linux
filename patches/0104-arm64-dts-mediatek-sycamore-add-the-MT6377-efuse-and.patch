@@ -1,0 +1,106 @@
+From 7e1eec75d6ef629b5288522983376fdcd2be0525 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:08 -0500
+Subject: [PATCH 104/287] arm64: dts: mediatek: sycamore: add the MT6377 efuse
+ and PMIC thermal zones
+
+Describe the MT6377 efuse with the temperature calibration cell, hand
+the cell to the AUXADC, and expose the PMIC's die and VCORE/VPROC/VGPU
+buck temperatures as thermal zones through generic-adc-thermal. The
+zones have no trips: they are for monitoring.
+---
+ .../dts/mediatek/mt6835-lenovo-sycamore.dts   | 64 +++++++++++++++++++
+ 1 file changed, 64 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 53e4ae8eeadb..79327221c55d 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -17,6 +17,7 @@
+ #include "mt6835-pinfunc.h"
+ 
+ #include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/iio/adc/mediatek,mt6377-auxadc.h>
+ #include <dt-bindings/input/input.h>
+ 
+ / {
+@@ -82,6 +83,53 @@ framebuffer0: framebuffer@fcf2b000 {
+ 			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
+ 		};
+ 	};
++
++	/* The MT6377 PMIC's die and buck converter temperatures */
++	pmic_temp: thermal-sensor-pmic {
++		compatible = "generic-adc-thermal";
++		#thermal-sensor-cells = <0>;
++		io-channels = <&pmic_adc MT6377_AUXADC_CHIP_TEMP>;
++		io-channel-names = "sensor-channel";
++	};
++
++	pmic_vcore_temp: thermal-sensor-pmic-vcore {
++		compatible = "generic-adc-thermal";
++		#thermal-sensor-cells = <0>;
++		io-channels = <&pmic_adc MT6377_AUXADC_VCORE_TEMP>;
++		io-channel-names = "sensor-channel";
++	};
++
++	pmic_vproc_temp: thermal-sensor-pmic-vproc {
++		compatible = "generic-adc-thermal";
++		#thermal-sensor-cells = <0>;
++		io-channels = <&pmic_adc MT6377_AUXADC_VPROC_TEMP>;
++		io-channel-names = "sensor-channel";
++	};
++
++	pmic_vgpu_temp: thermal-sensor-pmic-vgpu {
++		compatible = "generic-adc-thermal";
++		#thermal-sensor-cells = <0>;
++		io-channels = <&pmic_adc MT6377_AUXADC_VGPU_TEMP>;
++		io-channel-names = "sensor-channel";
++	};
++
++	thermal-zones {
++		pmic-thermal {
++			thermal-sensors = <&pmic_temp>;
++		};
++
++		pmic-vcore-thermal {
++			thermal-sensors = <&pmic_vcore_temp>;
++		};
++
++		pmic-vproc-thermal {
++			thermal-sensors = <&pmic_vproc_temp>;
++		};
++
++		pmic-vgpu-thermal {
++			thermal-sensors = <&pmic_vgpu_temp>;
++		};
++	};
+ };
+ 
+ /*
+@@ -160,6 +208,22 @@ pmic: pmic@4 {
+ 		pmic_adc: adc {
+ 			compatible = "mediatek,mt6377-auxadc";
+ 			#io-channel-cells = <1>;
++			nvmem-cells = <&pmic_temp_cal>;
++			nvmem-cell-names = "temperature-calibration";
++		};
++
++		efuse {
++			compatible = "mediatek,mt6377-efuse";
++
++			nvmem-layout {
++				compatible = "fixed-layout";
++				#address-cells = <1>;
++				#size-cells = <1>;
++
++				pmic_temp_cal: temperature-calibration@60 {
++					reg = <0x60 0xa>;
++				};
++			};
+ 		};
+ 
+ 		/* The PMIC's "home" key input is the volume-down button. */
+-- 
+2.56.1
+

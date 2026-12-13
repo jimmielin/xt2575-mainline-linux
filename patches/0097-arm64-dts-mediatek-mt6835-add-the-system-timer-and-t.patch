@@ -1,0 +1,134 @@
+From de4554b904aa0e2e7c048cb0902e1c85fb0910da Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:07 -0500
+Subject: [PATCH 097/287] arm64: dts: mediatek: mt6835: add the system timer
+ and the CPU off idle state
+
+Describe the SoC system timer and the PSCI per-core power-down state of
+the vendor firmware (power state 0x10000, latencies from the vendor
+device tree). The local timers stop in that state; the system timer
+keeps time for the stopped CPUs.
+---
+ arch/arm64/boot/dts/mediatek/mt6835.dtsi | 43 ++++++++++++++++++++++++
+ 1 file changed, 43 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835.dtsi b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+index 0d51111818de..57ddcc19c626 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835.dtsi
++++ b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+@@ -62,6 +62,7 @@ cpu0: cpu@0 {
+ 			compatible = "arm,cortex-a55";
+ 			reg = <0x000>;
+ 			enable-method = "psci";
++			cpu-idle-states = <&cpu_off_l>;
+ 			performance-domains = <&performance 0>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -71,6 +72,7 @@ cpu1: cpu@100 {
+ 			compatible = "arm,cortex-a55";
+ 			reg = <0x100>;
+ 			enable-method = "psci";
++			cpu-idle-states = <&cpu_off_l>;
+ 			performance-domains = <&performance 0>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -80,6 +82,7 @@ cpu2: cpu@200 {
+ 			compatible = "arm,cortex-a55";
+ 			reg = <0x200>;
+ 			enable-method = "psci";
++			cpu-idle-states = <&cpu_off_l>;
+ 			performance-domains = <&performance 0>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -89,6 +92,7 @@ cpu3: cpu@300 {
+ 			compatible = "arm,cortex-a55";
+ 			reg = <0x300>;
+ 			enable-method = "psci";
++			cpu-idle-states = <&cpu_off_l>;
+ 			performance-domains = <&performance 0>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -98,6 +102,7 @@ cpu4: cpu@400 {
+ 			compatible = "arm,cortex-a55";
+ 			reg = <0x400>;
+ 			enable-method = "psci";
++			cpu-idle-states = <&cpu_off_l>;
+ 			performance-domains = <&performance 0>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -107,6 +112,7 @@ cpu5: cpu@500 {
+ 			compatible = "arm,cortex-a55";
+ 			reg = <0x500>;
+ 			enable-method = "psci";
++			cpu-idle-states = <&cpu_off_l>;
+ 			performance-domains = <&performance 0>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -116,6 +122,7 @@ cpu6: cpu@600 {
+ 			compatible = "arm,cortex-a76";
+ 			reg = <0x600>;
+ 			enable-method = "psci";
++			cpu-idle-states = <&cpu_off_b>;
+ 			performance-domains = <&performance 1>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -125,6 +132,7 @@ cpu7: cpu@700 {
+ 			compatible = "arm,cortex-a76";
+ 			reg = <0x700>;
+ 			enable-method = "psci";
++			cpu-idle-states = <&cpu_off_b>;
+ 			performance-domains = <&performance 1>;
+ 			#cooling-cells = <2>;
+ 		};
+@@ -164,6 +172,33 @@ core7 {
+ 				};
+ 			};
+ 		};
++
++		/*
++		 * PSCI power states of the vendor firmware. Only the per-core
++		 * off state so far; the deeper ones also involve the cluster and
++		 * the system power manager.
++		 */
++		idle-states {
++			entry-method = "psci";
++
++			cpu_off_l: cpu-off-l {
++				compatible = "arm,idle-state";
++				arm,psci-suspend-param = <0x00010000>;
++				local-timer-stop;
++				entry-latency-us = <50>;
++				exit-latency-us = <100>;
++				min-residency-us = <1600>;
++			};
++
++			cpu_off_b: cpu-off-b {
++				compatible = "arm,idle-state";
++				arm,psci-suspend-param = <0x00010000>;
++				local-timer-stop;
++				entry-latency-us = <50>;
++				exit-latency-us = <100>;
++				min-residency-us = <1400>;
++			};
++		};
+ 	};
+ 
+ 	psci {
+@@ -1123,6 +1158,14 @@ vlpcfg_bus: syscon@1c00c000 {
+ 			reg = <0 0x1c00c000 0 0x1000>;
+ 		};
+ 
++		/* Keeps time for CPUs in idle states that stop their local timer. */
++		systimer: timer@1c011000 {
++			compatible = "mediatek,mt6835-timer", "mediatek,mt6765-timer";
++			reg = <0 0x1c011000 0 0x1000>;
++			interrupts = <GIC_SPI 249 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&clk13m>;
++		};
++
+ 		vlpckgen: clock-controller@1c013000 {
+ 			compatible = "mediatek,mt6835-vlpckgen", "syscon";
+ 			reg = <0 0x1c013000 0 0x1000>;
+-- 
+2.56.1
+

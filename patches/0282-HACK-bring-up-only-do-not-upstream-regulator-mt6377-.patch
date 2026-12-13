@@ -1,0 +1,109 @@
+From d37cda55ec5ca638d2d24dfd2f2ffd421b4fc8f4 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:17 -0500
+Subject: [PATCH 282/287] HACK (bring-up only, do not upstream): regulator:
+ mt6377: log the state of every output at probe
+
+Request bit, voltage selection and the hardware status register of each output, to compare with the vendor configuration before the driver may change anything.
+---
+ drivers/regulator/mt6377-regulator.c | 77 ++++++++++++++++++++++++++++
+ 1 file changed, 77 insertions(+)
+
+diff --git a/drivers/regulator/mt6377-regulator.c b/drivers/regulator/mt6377-regulator.c
+index b01bedd46911..f1851ed39a03 100644
+--- a/drivers/regulator/mt6377-regulator.c
++++ b/drivers/regulator/mt6377-regulator.c
+@@ -365,6 +365,82 @@ static const struct regulator_desc mt6377_regulators[] = {
+ 	MT6377_LDO(VTP, "vtp", mt6377_volt_table15),
+ };
+ 
++/*
++ * Bring-up only: the hardware status register of each output (actual
++ * enable and low-power state, which can differ from the request bits when
++ * the SoC's power manager controls an output), logged with the request
++ * bit and the voltage selection at probe.
++ */
++static const u16 mt6377_status_reg[MT6377_MAX_REGULATOR] = {
++	[MT6377_ID_VBUCK1] = MT6377_DA_VBUCK1_EN_ADDR,
++	[MT6377_ID_VBUCK2] = MT6377_DA_VBUCK2_EN_ADDR,
++	[MT6377_ID_VBUCK3] = MT6377_DA_VBUCK3_EN_ADDR,
++	[MT6377_ID_VBUCK4] = MT6377_DA_VBUCK4_EN_ADDR,
++	[MT6377_ID_VBUCK5] = MT6377_DA_VBUCK5_EN_ADDR,
++	[MT6377_ID_VBUCK6] = MT6377_DA_VBUCK6_EN_ADDR,
++	[MT6377_ID_VS1] = MT6377_DA_VS1_EN_ADDR,
++	[MT6377_ID_VS2] = MT6377_DA_VS2_EN_ADDR,
++	[MT6377_ID_VSRAM_MD] = MT6377_DA_VSRAM_MD_B_LP_ADDR,
++	[MT6377_ID_VSRAM_PROC1] = MT6377_DA_VSRAM_PROC1_B_LP_ADDR,
++	[MT6377_ID_VSRAM_PROC2] = MT6377_DA_VSRAM_PROC2_B_LP_ADDR,
++	[MT6377_ID_VSRAM_OTHERS] = MT6377_DA_VSRAM_OTHERS_B_LP_ADDR,
++	[MT6377_ID_VA12] = MT6377_DA_VA12_B_LP_ADDR,
++	[MT6377_ID_VAUD18] = MT6377_DA_VAUD18_B_LP_ADDR,
++	[MT6377_ID_VAUD28] = MT6377_DA_VAUD28_B_LP_ADDR,
++	[MT6377_ID_VAUX18] = MT6377_DA_VAUX18_B_LP_ADDR,
++	[MT6377_ID_VBIF28] = MT6377_DA_VBIF28_B_LP_ADDR,
++	[MT6377_ID_VCN33_1] = MT6377_DA_VCN33_1_B_LP_ADDR,
++	[MT6377_ID_VCN33_2] = MT6377_DA_VCN33_2_B_LP_ADDR,
++	[MT6377_ID_VCN18] = MT6377_DA_VCN18_B_LP_ADDR,
++	[MT6377_ID_VRFCK] = MT6377_DA_VRFCK_B_LP_ADDR,
++	[MT6377_ID_VBBCK] = MT6377_DA_VBBCK_B_LP_ADDR,
++	[MT6377_ID_VXO22] = MT6377_DA_VXO22_B_LP_ADDR,
++	[MT6377_ID_VM18] = MT6377_DA_VM18_B_LP_ADDR,
++	[MT6377_ID_VEFUSE] = MT6377_DA_VEFUSE_B_LP_ADDR,
++	[MT6377_ID_VEMC] = MT6377_DA_VEMC_B_LP_ADDR,
++	[MT6377_ID_VUFS] = MT6377_DA_VUFS_B_LP_ADDR,
++	[MT6377_ID_VIO18] = MT6377_DA_VIO18_B_LP_ADDR,
++	[MT6377_ID_VRF18] = MT6377_DA_VRF18_B_LP_ADDR,
++	[MT6377_ID_VRF12] = MT6377_DA_VRF12_B_LP_ADDR,
++	[MT6377_ID_VRF09] = MT6377_DA_VRF09_B_LP_ADDR,
++	[MT6377_ID_VRFVA12] = MT6377_DA_VRFVA12_B_LP_ADDR,
++	[MT6377_ID_VRFIO18] = MT6377_DA_VRFIO18_B_LP_ADDR,
++	[MT6377_ID_VMCH] = MT6377_DA_VMCH_B_LP_ADDR,
++	[MT6377_ID_VMC] = MT6377_DA_VMC_B_LP_ADDR,
++	[MT6377_ID_VUSB] = MT6377_DA_VUSB_B_LP_ADDR,
++	[MT6377_ID_VIBR] = MT6377_DA_VIBR_B_LP_ADDR,
++	[MT6377_ID_VIO28] = MT6377_DA_VIO28_B_LP_ADDR,
++	[MT6377_ID_VFP] = MT6377_DA_VFP_B_LP_ADDR,
++	[MT6377_ID_VTP] = MT6377_DA_VTP_B_LP_ADDR,
++};
++
++static void mt6377_dump_state(struct device *dev, struct regmap *regmap,
++			      struct regulator_dev *rdev)
++{
++	const struct regulator_desc *desc = rdev->desc;
++	unsigned int en = 0, vsel = 0, sta = 0, mode = 0;
++	int sel = -1, uv = -1;
++
++	regmap_read(regmap, desc->enable_reg, &en);
++	if (desc->vsel_mask)
++		regmap_read(regmap, desc->vsel_reg, &vsel);
++	if (mt6377_status_reg[desc->id])
++		regmap_read(regmap, mt6377_status_reg[desc->id], &sta);
++	if (desc->ops->get_voltage_sel) {
++		sel = desc->ops->get_voltage_sel(rdev);
++		if (sel >= 0)
++			uv = desc->ops->list_voltage(rdev, sel);
++	} else if (desc->fixed_uV) {
++		uv = desc->fixed_uV;
++	}
++	if (desc->id == MT6377_ID_VEMC)
++		regmap_read(regmap, MT6377_VM_MODE_ADDR, &mode);
++	dev_info(dev, "%-12s en[%04x]=%02x(%d) vsel[%04x]=%02x sel=%d %d uV sta=%02x%s\n",
++		 desc->name, desc->enable_reg, en, !!(en & desc->enable_mask),
++		 desc->vsel_reg, vsel, sel, uv, sta,
++		 desc->id == MT6377_ID_VEMC ? (mode ? " vm_mode=1" : " vm_mode=0") : "");
++}
++
+ static int mt6377_regulator_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -385,6 +461,7 @@ static int mt6377_regulator_probe(struct platform_device *pdev)
+ 		if (IS_ERR(rdev))
+ 			return dev_err_probe(dev, PTR_ERR(rdev), "cannot register %s\n",
+ 					     mt6377_regulators[i].name);
++		mt6377_dump_state(dev, regmap, rdev);
+ 	}
+ 
+ 	return 0;
+-- 
+2.56.1
+

@@ -1,0 +1,33 @@
+From 21acfcfbea3d83a80e8454597b39210fe6d43ccf Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:03 -0500
+Subject: [PATCH 016/287] arm64: configs: xt2575: enable debugfs and watchdog
+ sysfs
+
+---
+ arch/arm64/configs/xt2575_bringup.config | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index 7a99149d70ff..e28c7b4c59ad 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -70,12 +70,15 @@ CONFIG_DEFAULT_HUNG_TASK_TIMEOUT=60
+ CONFIG_BOOTPARAM_HUNG_TASK_PANIC=1
+ CONFIG_RCU_CPU_STALL_TIMEOUT=21
+ CONFIG_DEBUG_KERNEL=y
++# debugfs for clk_summary and friends, read through the init's shell.
++CONFIG_DEBUG_FS=y
+ 
+ # Watchdog: LK leaves TOPRGU running; mtk_wdt keeps it fed until userspace
+ # takes over (it never does here).
+ CONFIG_WATCHDOG=y
+ CONFIG_WATCHDOG_CORE=y
+ CONFIG_WATCHDOG_HANDLE_BOOT_ENABLED=y
++CONFIG_WATCHDOG_SYSFS=y
+ CONFIG_MEDIATEK_WATCHDOG=y
+ 
+ # pstore/ramoops: region and layout come from LK's command line.
+-- 
+2.56.1
+

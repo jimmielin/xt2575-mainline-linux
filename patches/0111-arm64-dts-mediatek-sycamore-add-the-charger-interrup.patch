@@ -1,0 +1,47 @@
+From 18ee89bcad44b422ab40829782c009733feb8ae9 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:08 -0500
+Subject: [PATCH 111/287] arm64: dts: mediatek: sycamore: add the charger
+ interrupt
+
+The SC89601D signals status changes and faults with a 256 us low pulse
+on GPIO 3 (EINT 3). Describe it, with the pin state the bootloader
+leaves: GPIO mode, input, pulled up.
+
+Tested: one interrupt at probe and none at idle; unplugging the USB
+cable reports the charger offline and discharging, plugging it back in
+online, charging, then full.
+---
+ .../boot/dts/mediatek/mt6835-lenovo-sycamore.dts     | 12 ++++++++++++
+ 1 file changed, 12 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 1795bb55f86c..e1d06c43d248 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -197,10 +197,22 @@ charger@6b {
+ 		input-voltage-limit-microvolt = <4500000>;
+ 		input-current-limit-microamp = <1000000>;
+ 		monitored-battery = <&battery>;
++		/* A 256 us low pulse on each status change or fault */
++		interrupts-extended = <&pio 3 IRQ_TYPE_EDGE_FALLING>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&charger_int_pins>;
+ 	};
+ };
+ 
+ &pio {
++	charger_int_pins: charger-int-pins {
++		pins-int {
++			pinmux = <PINMUX_GPIO3__FUNC_GPIO3>;
++			input-enable;
++			bias-pull-up;
++		};
++	};
++
+ 	i2c0_pins: i2c0-pins {
+ 		pins-bus {
+ 			pinmux = <PINMUX_GPIO127__FUNC_SCL0>,
+-- 
+2.56.1
+

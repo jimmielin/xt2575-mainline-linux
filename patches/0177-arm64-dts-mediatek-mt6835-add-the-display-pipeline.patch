@@ -1,0 +1,169 @@
+From 4afc71d8a90abf822393bb610e0e83832212d630 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:11 -0500
+Subject: [PATCH 177/287] arm64: dts: mediatek: mt6835: add the display
+ pipeline
+
+mutex, OVL0, OVL1_2L, RDMA0, C3D0, COLOR0, CCORR0, AAL0, GAMMA0, POSTMASK0, DITHER0, DSC0, DSI0 and the MIPI D-PHY. No SMI/IOMMU nodes yet: the bootloader leaves the display's SMI ports untranslated and the engines fetch physical addresses.
+---
+ arch/arm64/boot/dts/mediatek/mt6835.dtsi | 130 +++++++++++++++++++++++
+ 1 file changed, 130 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835.dtsi b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+index fd473df69a6f..4b4d39e0dcd0 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835.dtsi
++++ b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+@@ -22,6 +22,12 @@ / {
+ 	#address-cells = <2>;
+ 	#size-cells = <2>;
+ 
++	aliases {
++		ovl0 = &ovl0;
++		ovl-2l1 = &ovl_2l1;
++		rdma0 = &rdma0;
++	};
++
+ 	clk26m: oscillator-26m {
+ 		compatible = "fixed-clock";
+ 		#clock-cells = <0>;
+@@ -1141,6 +1147,16 @@ mfgcfg: clock-controller@13fbf000 {
+ 			#clock-cells = <1>;
+ 		};
+ 
++		mipi_tx0: dsi-phy@11e50000 {
++			compatible = "mediatek,mt6835-mipi-tx", "mediatek,mt8183-mipi-tx";
++			reg = <0 0x11e50000 0 0x1000>;
++			clocks = <&clk26m>;
++			clock-output-names = "mipi_tx0_pll";
++			#clock-cells = <0>;
++			#phy-cells = <0>;
++			status = "disabled";
++		};
++
+ 		mmsys: syscon@14000000 {
+ 			compatible = "mediatek,mt6835-mmsys", "syscon";
+ 			reg = <0 0x14000000 0 0x1000>;
+@@ -1148,6 +1164,120 @@ mmsys: syscon@14000000 {
+ 			#clock-cells = <1>;
+ 		};
+ 
++		mutex: mutex@14001000 {
++			compatible = "mediatek,mt6835-disp-mutex";
++			reg = <0 0x14001000 0 0x1000>;
++			interrupts = <GIC_SPI 302 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DISP_MUTEX0>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++		};
++
++		ovl0: ovl@14002000 {
++			compatible = "mediatek,mt6835-disp-ovl", "mediatek,mt8192-disp-ovl";
++			reg = <0 0x14002000 0 0x1000>;
++			interrupts = <GIC_SPI 304 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DISP_OVL0>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++		};
++
++		ovl_2l1: ovl@14004000 {
++			compatible = "mediatek,mt6835-disp-ovl-2l", "mediatek,mt8192-disp-ovl-2l";
++			reg = <0 0x14004000 0 0x1000>;
++			interrupts = <GIC_SPI 306 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DISP_OVL1_2L>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++		};
++
++		rdma0: rdma@14006000 {
++			compatible = "mediatek,mt6835-disp-rdma";
++			reg = <0 0x14006000 0 0x1000>;
++			interrupts = <GIC_SPI 308 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DISP_RDMA0>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++		};
++
++		c3d0: c3d@14008000 {
++			compatible = "mediatek,mt6835-disp-c3d";
++			reg = <0 0x14008000 0 0x1000>;
++			interrupts = <GIC_SPI 310 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DISP_C3D0>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++		};
++
++		color0: color@14009000 {
++			compatible = "mediatek,mt6835-disp-color", "mediatek,mt8173-disp-color";
++			reg = <0 0x14009000 0 0x1000>;
++			interrupts = <GIC_SPI 311 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DISP_COLOR0>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++		};
++
++		ccorr0: ccorr@1400a000 {
++			compatible = "mediatek,mt6835-disp-ccorr", "mediatek,mt8192-disp-ccorr";
++			reg = <0 0x1400a000 0 0x1000>;
++			interrupts = <GIC_SPI 312 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DISP_CCORR0>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++		};
++
++		aal0: aal@1400d000 {
++			compatible = "mediatek,mt6835-disp-aal", "mediatek,mt8183-disp-aal";
++			reg = <0 0x1400d000 0 0x1000>;
++			interrupts = <GIC_SPI 315 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DISP_AAL0>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++		};
++
++		gamma0: gamma@1400e000 {
++			compatible = "mediatek,mt6835-disp-gamma", "mediatek,mt8195-disp-gamma";
++			reg = <0 0x1400e000 0 0x1000>;
++			interrupts = <GIC_SPI 316 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DISP_GAMMA0>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++		};
++
++		postmask0: postmask@1400f000 {
++			compatible = "mediatek,mt6835-disp-postmask", "mediatek,mt8192-disp-postmask";
++			reg = <0 0x1400f000 0 0x1000>;
++			interrupts = <GIC_SPI 317 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DISP_POSTMASK0>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++		};
++
++		dither0: dither@14010000 {
++			compatible = "mediatek,mt6835-disp-dither", "mediatek,mt8183-disp-dither";
++			reg = <0 0x14010000 0 0x1000>;
++			interrupts = <GIC_SPI 318 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DISP_DITHER0>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++		};
++
++		dsc0: dsc@14015000 {
++			compatible = "mediatek,mt6835-disp-dsc";
++			reg = <0 0x14015000 0 0x1000>;
++			interrupts = <GIC_SPI 323 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DISP_DSC_WRAP0>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++		};
++
++		dsi0: dsi@14017000 {
++			compatible = "mediatek,mt6835-dsi";
++			reg = <0 0x14017000 0 0x1000>;
++			interrupts = <GIC_SPI 325 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&mmsys CLK_MM_DSI0>,
++				 <&mmsys CLK_MM_DSI0_DSI_CK_DOMAIN>,
++				 <&mipi_tx0>;
++			clock-names = "engine", "digital", "hs";
++			phys = <&mipi_tx0>;
++			phy-names = "dphy";
++			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
++			status = "disabled";
++
++			port {
++				dsi_out: endpoint { };
++			};
++		};
++
+ 		cam_sub1_bus: syscon@1a00c000 {
+ 			compatible = "mediatek,mt6835-cam-sub1-bus", "syscon";
+ 			reg = <0 0x1a00c000 0 0x1000>;
+-- 
+2.56.1
+

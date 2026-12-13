@@ -1,0 +1,25 @@
+From 5e6b4f0e8cbfd47520b1336a1e9864bb1e97c1f2 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:16 -0500
+Subject: [PATCH 255/287] dt-bindings: display: mediatek: aal: add MT6835
+
+The MT6835 AAL block is compatible with the MT8183 one.
+---
+ .../devicetree/bindings/display/mediatek/mediatek,aal.yaml       | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/display/mediatek/mediatek,aal.yaml b/Documentation/devicetree/bindings/display/mediatek/mediatek,aal.yaml
+index 4bbea72b292a..348c61900b77 100644
+--- a/Documentation/devicetree/bindings/display/mediatek/mediatek,aal.yaml
++++ b/Documentation/devicetree/bindings/display/mediatek/mediatek,aal.yaml
+@@ -37,6 +37,7 @@ properties:
+           - const: mediatek,mt8173-disp-aal
+       - items:
+           - enum:
++              - mediatek,mt6835-disp-aal
+               - mediatek,mt8186-disp-aal
+               - mediatek,mt8188-disp-aal
+               - mediatek,mt8192-disp-aal
+-- 
+2.56.1
+

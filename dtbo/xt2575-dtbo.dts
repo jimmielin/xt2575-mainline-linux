@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Placeholder for the dtbo partition. LK always applies an overlay from
+ * dtbo onto the kernel DTB and halts if that fails; the vendor overlay
+ * refers to labels a mainline DTB does not have. This one only leaves a
+ * marker in /chosen, so a booted kernel can tell that LK applied it.
+ */
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/chosen";
+		__overlay__ {
+			xt2575,dtbo = "mainline placeholder";
+		};
+	};
+};

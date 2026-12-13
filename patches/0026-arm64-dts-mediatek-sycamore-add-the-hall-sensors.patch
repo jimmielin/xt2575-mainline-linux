@@ -1,0 +1,57 @@
+From 3775208ed6cde91e50eb0b672b2b31bdda8527b7 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:04 -0500
+Subject: [PATCH 026/287] arm64: dts: mediatek: sycamore: add the hall sensors
+
+Two hall-effect sensors on GPIO15 and GPIO18 (active low), as gpio-keys
+switches. Which one tracks the cover and which the keyboard dock is not
+known yet.
+---
+ .../dts/mediatek/mt6835-lenovo-sycamore.dts   | 26 +++++++++++++++++++
+ 1 file changed, 26 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index d7297a79bd85..2e8e36573b94 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -14,11 +14,37 @@
+ 
+ #include "mt6835.dtsi"
+ 
++#include <dt-bindings/gpio/gpio.h>
++#include <dt-bindings/input/input.h>
++
+ / {
+ 	model = "Motorola moto pad 2026 (XT2575)";
+ 	chassis-type = "tablet";
+ 	compatible = "lenovo,sycamore", "mediatek,mt6835";
+ 
++	/*
++	 * Two hall-effect sensors (low when a magnet is near), presumably for
++	 * the folio cover and the keyboard dock; which is which has not been
++	 * checked yet.
++	 */
++	gpio-keys {
++		compatible = "gpio-keys";
++
++		switch-hall-1 {
++			label = "Hall sensor 1";
++			gpios = <&pio 15 GPIO_ACTIVE_LOW>;
++			linux,input-type = <EV_SW>;
++			linux,code = <SW_LID>;
++		};
++
++		switch-hall-2 {
++			label = "Hall sensor 2";
++			gpios = <&pio 18 GPIO_ACTIVE_LOW>;
++			linux,input-type = <EV_SW>;
++			linux,code = <SW_MACHINE_COVER>;
++		};
++	};
++
+ 	chosen {
+ 		#address-cells = <2>;
+ 		#size-cells = <2>;
+-- 
+2.56.1
+

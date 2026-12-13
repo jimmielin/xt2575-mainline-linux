@@ -1,0 +1,25 @@
+From e6c2a6d1edc71a967c4196bc4c3a2264831d0b7a Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:07 -0500
+Subject: [PATCH 098/287] arm64: configs: xt2575: enable PSCI CPU idle
+
+---
+ arch/arm64/configs/xt2575_bringup.config | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index db518b4fd14c..6470d051de94 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -237,3 +237,8 @@ CONFIG_RTC_DRV_MT6397=y
+ # Built in, so the keys also work after the hand-over to the root
+ # filesystem (whose module tree does not match this kernel).
+ CONFIG_KEYBOARD_MTK_PMIC=y
++# CPU idle through PSCI; the SoC system timer is the broadcast timer while
++# a CPU's local timer is stopped.
++CONFIG_CPU_IDLE=y
++CONFIG_CPU_IDLE_GOV_MENU=y
++CONFIG_ARM_PSCI_CPUIDLE=y
+-- 
+2.56.1
+

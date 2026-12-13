@@ -1,0 +1,12 @@
+# MediaTek preloader / BROM USB serial ports (0e8d:2000 preloader, 0e8d:0003 BROM):
+# give the logged-in user access and keep ModemManager from probing them with AT
+# commands during the preloader's short tool-handshake window.
+# Install: sudo cp 70-mtk-preloader.rules /etc/udev/rules.d/ && sudo udevadm control --reload
+SUBSYSTEM=="usb", ATTR{idVendor}=="0e8d", ATTR{idProduct}=="2000|0003", ENV{ID_MM_DEVICE_IGNORE}="1", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0e8d", ATTRS{idProduct}=="2000|0003", ENV{ID_MM_DEVICE_IGNORE}="1", MODE="0660", TAG+="uaccess"
+
+# The mainline bring-up kernel's serial gadget (g_serial defaults, 0525:a4a7,
+# CDC ACM -> /dev/ttyACM*): same treatment, so the console can be read without
+# joining dialout and ModemManager leaves it alone.
+SUBSYSTEM=="usb", ATTR{idVendor}=="0525", ATTR{idProduct}=="a4a7", ENV{ID_MM_DEVICE_IGNORE}="1", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0525", ATTRS{idProduct}=="a4a7", ENV{ID_MM_DEVICE_IGNORE}="1", MODE="0660", TAG+="uaccess"

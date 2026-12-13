@@ -1,0 +1,25 @@
+[Unit]
+Description=KDE Plasma (Wayland) on the panel (bring-up session: mediatek-drm display, panfrost rendering)
+# KWin needs a logind session with a seat (it does not use seatd): open one
+# through PAM on tty1, in place of the getty there.
+Conflicts=getty@tty1.service sway-tablet.service
+After=systemd-user-sessions.service getty@tty1.service plymouth-quit-wait.service
+
+[Service]
+User=tablet
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=XDG_SESSION_TYPE=wayland XDG_SESSION_CLASS=user XDG_SEAT=seat0 XDG_VTNR=1
+ExecStart=/usr/local/bin/run-plasma.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical.target

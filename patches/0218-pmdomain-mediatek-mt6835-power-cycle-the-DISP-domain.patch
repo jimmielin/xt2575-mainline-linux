@@ -1,0 +1,36 @@
+From ab032fd949786bde52052095cd57738ceaedb4e8 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:14 -0500
+Subject: [PATCH 218/287] pmdomain: mediatek: mt6835: power-cycle the DISP
+ domain at probe
+
+The bootloader leaves the display larbs untranslated (it scans out by
+physical address). A power cycle of the DISP domain switches them to
+IOMMU translation, a secure-world setting the kernel can neither read
+nor change, and every suspend does that power cycle. Cycle the domain
+at probe so the display uses the IOMMU from the start, the same way it
+does after a resume.
+---
+ drivers/pmdomain/mediatek/mt6835-pm-domains.h | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/pmdomain/mediatek/mt6835-pm-domains.h b/drivers/pmdomain/mediatek/mt6835-pm-domains.h
+index d857b29ce72a..3d351e529272 100644
+--- a/drivers/pmdomain/mediatek/mt6835-pm-domains.h
++++ b/drivers/pmdomain/mediatek/mt6835-pm-domains.h
+@@ -272,6 +272,12 @@ static const struct scpsys_domain_data scpsys_domain_data_mt6835[] = {
+ 			MT6835_INFRA_PROT(MMSYS_STA_0, MT6835_TOP_AXI_PROT_EN_MMSYS_STA_0_DISP),
+ 			MT6835_INFRA_PROT(MMSYS_STA_1, MT6835_TOP_AXI_PROT_EN_MMSYS_STA_1_DISP),
+ 		},
++		/*
++		 * A power cycle switches the display larbs from the untranslated
++		 * mode the bootloader leaves them in to IOMMU translation, which
++		 * is the only mode the kernel can restore after suspend.
++		 */
++		.caps = MTK_SCPD_CYCLE_AT_INIT,
+ 	},
+ 	[MT6835_POWER_DOMAIN_MM_INFRA] = {
+ 		.name = "mm-infra",
+-- 
+2.56.1
+

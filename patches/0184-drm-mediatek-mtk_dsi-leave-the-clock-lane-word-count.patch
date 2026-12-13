@@ -1,0 +1,37 @@
+From ddc5ab43319fdb3fd355b2edcb210f4cff8d2630 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:12 -0500
+Subject: [PATCH 184/287] drm/mediatek: mtk_dsi: leave the clock lane word
+ count alone with DSC
+
+The DSC pixel-stream setup programmed HSTX_CKL_WC with the compressed word count. MediaTek's driver never writes it (reset value 0x10000); with the BOE/HX83102J panel, which runs a non-continuous clock, the programmed value left lines of the picture duplicated or shifted at fixed rows.
+---
+ drivers/gpu/drm/mediatek/mtk_dsi.c | 10 +++++++---
+ 1 file changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/gpu/drm/mediatek/mtk_dsi.c b/drivers/gpu/drm/mediatek/mtk_dsi.c
+index 843a4e9f1759..541f485adf74 100644
+--- a/drivers/gpu/drm/mediatek/mtk_dsi.c
++++ b/drivers/gpu/drm/mediatek/mtk_dsi.c
+@@ -636,11 +636,15 @@ static void mtk_dsi_ps_control_dsc(struct mtk_dsi *dsi, bool config_vact)
+ 	/* Word count */
+ 	ps_wc = FIELD_PREP(DSI_PS_WC, dsi->dsc->slice_count * dsi->dsc->slice_chunk_size);
+ 
+-	if (config_vact) {
++	/*
++	 * The clock lane's HS word count stays at its reset value, as
++	 * MediaTek's own driver leaves it with DSC panels: limiting it to the
++	 * compressed payload drops the (non-continuous) clock lane to LP
++	 * before the line's blanking packets have gone out.
++	 */
++	if (config_vact)
+ 		writel(FIELD_PREP(VACT_NL, dsi->vm.vactive),
+ 		       dsi->regs + reg_main[DSI_VACT_NL]);
+-		writel(ps_wc, dsi->regs + reg_main[DSI_HSTX_CKL_WC]);
+-	}
+ 
+ 	/* Always use DSC Pixel Stream type */
+ 	writel(ps_wc | FIELD_PREP(DSI_PS_SEL, COMPRESSED_PS_DSC),
+-- 
+2.56.1
+

@@ -1,0 +1,14 @@
+# The bring-up init writes /.xt2575-trying before it hands over to systemd;
+# if it finds the marker still there at the next boot, it assumes that boot
+# hung and keeps its own shell once. Removing it here reports that this root
+# filesystem booted far enough to offer a login on the USB serial port.
+[Unit]
+Description=XT2575 bring-up: report a successful boot
+After=getty.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/rm -f /.xt2575-trying /.xt2575-failed
+
+[Install]
+WantedBy=multi-user.target

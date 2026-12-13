@@ -1,0 +1,6 @@
+# Console captures and mtkclient logs written by the tools
+/logs/
+# Monolith previews
+*.mono.html
+*.html
+__pycache__/

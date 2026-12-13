@@ -1,0 +1,27 @@
+From 175f1c192e53877ac134b71e0b93ca75e1d6c1cd Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:04 -0500
+Subject: [PATCH 025/287] arm64: configs: xt2575: enable the MT6835 pin
+ controller
+
+---
+ arch/arm64/configs/xt2575_bringup.config | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index 0514cc5bcebd..f4d79863024e 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -13,6 +13,9 @@ CONFIG_ARCH_MEDIATEK=y
+ CONFIG_COMMON_CLK_MT6835=y
+ # The MediaTek clock code reaches its registers through the syscon regmap.
+ CONFIG_MFD_SYSCON=y
++CONFIG_PINCTRL=y
++CONFIG_GPIOLIB=y
++CONFIG_PINCTRL_MT6835=y
+ CONFIG_SMP=y
+ CONFIG_NR_CPUS=8
+ CONFIG_ARM64_4K_PAGES=y
+-- 
+2.56.1
+

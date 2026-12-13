@@ -1,0 +1,75 @@
+From 2eadb82ab7e0eee2e1821f469f9792ef3db9b654 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:09 -0500
+Subject: [PATCH 128/287] dt-bindings: clock: mediatek,mt6835-clock: add mfgcfg
+
+mfgcfg holds the GPU core clock gate. Its registers sit inside the GPU's power domains, so the node takes a power domain.
+---
+ .../bindings/clock/mediatek,mt6835-clock.yaml | 19 ++++++++++++++++++-
+ .../dt-bindings/clock/mediatek,mt6835-clock.h |  3 +++
+ 2 files changed, 21 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/clock/mediatek,mt6835-clock.yaml b/Documentation/devicetree/bindings/clock/mediatek,mt6835-clock.yaml
+index 686cc955e11d..530b1c6b01b0 100644
+--- a/Documentation/devicetree/bindings/clock/mediatek,mt6835-clock.yaml
++++ b/Documentation/devicetree/bindings/clock/mediatek,mt6835-clock.yaml
+@@ -18,7 +18,8 @@ description: |
+                               clock gate
+ 
+   The imp_iic_wrap blocks provide the clock gates of the I2C buses, one block
+-  per group of buses.
++  per group of buses. mfgcfg provides the GPU core clock gate; its registers
++  are only reachable while the GPU's top power domain is on.
+ 
+   The clock IDs are defined in
+   <dt-bindings/clock/mediatek,mt6835-clock.h>.
+@@ -30,6 +31,7 @@ properties:
+       - mediatek,mt6835-imp-iic-wrap-en
+       - mediatek,mt6835-imp-iic-wrap-s
+       - mediatek,mt6835-imp-iic-wrap-ws
++      - mediatek,mt6835-mfgcfg
+ 
+   reg:
+     maxItems: 1
+@@ -37,11 +39,26 @@ properties:
+   '#clock-cells':
+     const: 1
+ 
++  power-domains:
++    maxItems: 1
++
+ required:
+   - compatible
+   - reg
+   - '#clock-cells'
+ 
++allOf:
++  - if:
++      properties:
++        compatible:
++          const: mediatek,mt6835-mfgcfg
++    then:
++      required:
++        - power-domains
++    else:
++      properties:
++        power-domains: false
++
+ additionalProperties: false
+ 
+ examples:
+diff --git a/include/dt-bindings/clock/mediatek,mt6835-clock.h b/include/dt-bindings/clock/mediatek,mt6835-clock.h
+index 8491c7a650e0..92b9b4d63a7d 100644
+--- a/include/dt-bindings/clock/mediatek,mt6835-clock.h
++++ b/include/dt-bindings/clock/mediatek,mt6835-clock.h
+@@ -300,4 +300,7 @@
+ #define CLK_IMPWS_AP_CLOCK_I2C3			0
+ #define CLK_IMPWS_AP_CLOCK_I2C5			1
+ 
++/* MFGCFG */
++#define CLK_MFGCFG_BG3D				0
++
+ #endif /* _DT_BINDINGS_CLOCK_MEDIATEK_MT6835_H */
+-- 
+2.56.1
+

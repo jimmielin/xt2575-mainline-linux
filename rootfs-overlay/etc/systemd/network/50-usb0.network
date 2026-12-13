@@ -1,0 +1,6 @@
+# The USB gadget's CDC Ethernet link to the host.
+[Match]
+Name=usb0
+
+[Network]
+DHCP=yes

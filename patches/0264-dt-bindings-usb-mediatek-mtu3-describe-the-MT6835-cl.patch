@@ -1,0 +1,96 @@
+From 18b25146e4055fb6aca231fd0ea6e15c00df16e4 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:16 -0500
+Subject: [PATCH 264/287] dt-bindings: usb: mediatek,mtu3: describe the MT6835
+ clocks
+
+MT6835 has no separate MCU and DMA bus clocks, so its clock list goes
+from the reference clock straight to the xHCI and frame count clocks.
+Give it a clock list of its own; the other SoCs keep theirs.
+---
+ .../bindings/usb/mediatek,mtu3.yaml           | 59 ++++++++++++++-----
+ 1 file changed, 45 insertions(+), 14 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/usb/mediatek,mtu3.yaml b/Documentation/devicetree/bindings/usb/mediatek,mtu3.yaml
+index e0a43ece6822..733a8c020497 100644
+--- a/Documentation/devicetree/bindings/usb/mediatek,mtu3.yaml
++++ b/Documentation/devicetree/bindings/usb/mediatek,mtu3.yaml
+@@ -12,6 +12,49 @@ maintainers:
+ 
+ allOf:
+   - $ref: usb-drd.yaml
++  - if:
++      properties:
++        compatible:
++          contains:
++            const: mediatek,mt6835-mtu3
++    then:
++      description:
++        MT6835 has no separate MCU and DMA bus clocks.
++      properties:
++        clocks:
++          minItems: 1
++          items:
++            - description: Controller clock used by normal mode
++            - description: Reference clock used by low power mode etc
++            - description: DRD controller clock
++            - description: Frame count clock
++        clock-names:
++          minItems: 1
++          items:
++            - const: sys_ck  # required, others are optional
++            - const: ref_ck
++            - const: xhci_ck
++            - const: frmcnt_ck
++    else:
++      properties:
++        clocks:
++          minItems: 1
++          items:
++            - description: Controller clock used by normal mode
++            - description: Reference clock used by low power mode etc
++            - description: Mcu bus clock for register access
++            - description: DMA bus clock for data transfer
++            - description: DRD controller clock
++            - description: Frame count clock
++        clock-names:
++          minItems: 1
++          items:
++            - const: sys_ck  # required, others are optional
++            - const: ref_ck
++            - const: mcu_ck
++            - const: dma_ck
++            - const: xhci_ck
++            - const: frmcnt_ck
+ 
+ description: |
+   The DRD controller has a glue layer IPPC (IP Port Control), and its host is
+@@ -63,23 +106,11 @@ properties:
+ 
+   clocks:
+     minItems: 1
+-    items:
+-      - description: Controller clock used by normal mode
+-      - description: Reference clock used by low power mode etc
+-      - description: Mcu bus clock for register access
+-      - description: DMA bus clock for data transfer
+-      - description: DRD controller clock
+-      - description: Frame count clock
++    maxItems: 6
+ 
+   clock-names:
+     minItems: 1
+-    items:
+-      - const: sys_ck  # required, others are optional
+-      - const: ref_ck
+-      - const: mcu_ck
+-      - const: dma_ck
+-      - const: xhci_ck
+-      - const: frmcnt_ck
++    maxItems: 6
+ 
+   phys:
+     description:
+-- 
+2.56.1
+

@@ -1,0 +1,23 @@
+From 75b47b71f933fe84917688b78f1cff4f227c741b Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:07 -0500
+Subject: [PATCH 091/287] arm64: configs: xt2575: enable the MediaTek PMIC keys
+
+---
+ arch/arm64/configs/xt2575_bringup.config | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index 671f2c08b3c8..f2eecc14e42a 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -234,3 +234,6 @@ CONFIG_RTC_INTF_SYSFS=y
+ CONFIG_RTC_INTF_PROC=y
+ CONFIG_RTC_INTF_DEV=y
+ CONFIG_RTC_DRV_MT6397=y
++# The PMIC keys are a module for now: loading it is what first unmasks a
++# PMIC interrupt, which bring-up does by hand ("pmic" in the ramdisk shell).
++CONFIG_KEYBOARD_MTK_PMIC=m
+-- 
+2.56.1
+

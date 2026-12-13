@@ -1,0 +1,1851 @@
+From 4ed25399aeed85f5fe61442e19188b01eef63761 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Tue, 8 Dec 2026 12:47:32 -0500
+Subject: [PATCH 1/7] btif_drv and wmt_drv build against mainline 7.4
+
+---
+ .gitignore                                    |  10 +
+ btif/Kbuild                                   |   5 +
+ btif/common/mtk_btif.c                        |   5 +-
+ stubs/include/conn_dbg.h                      |  32 ++
+ stubs/include/connectivity_build_in_adapter.h | 275 ++++++++++++++
+ stubs/include/connsys_compat.h                |  43 +++
+ stubs/include/linux/of_gpio.h                 |  18 +
+ stubs/include/mtk_ccci_common.h               |   9 +
+ stubs/include/mtk_disp_notify.h               |  28 ++
+ stubs/include/mtk_wcn_cmb_stub.h              | 190 +++++++++
+ stubs/include/wmt_build_in_adapter.h          |  58 +++
+ tools/void_remove.py                          |  19 +
+ wmt/Kbuild                                    | 359 ++++--------------
+ wmt/Kbuild.vendor                             | 296 +++++++++++++++
+ wmt/common_detect/wmt_detect.c                |   2 +-
+ wmt/common_main/include/connsys_smc_connv1.h  |   5 +
+ wmt/common_main/linux/fw_log_wmt.c            |   2 +-
+ wmt/common_main/linux/stp_uart.c              |  28 +-
+ wmt/common_main/linux/wmt_alarm.c             |   4 +-
+ wmt/common_main/linux/wmt_dev.c               |   4 +-
+ wmt/common_main/platform/mt6835.c             |   5 +-
+ wmt/common_main/platform/mtk_wcn_consys_hw.c  |  16 +-
+ wmt/connadp_stub.c                            |  76 ++++
+ wmt/debug_utility/connsys_debug_utility.c     |   6 +-
+ 24 files changed, 1169 insertions(+), 326 deletions(-)
+ create mode 100644 .gitignore
+ create mode 100644 btif/Kbuild
+ create mode 100644 stubs/include/conn_dbg.h
+ create mode 100644 stubs/include/connectivity_build_in_adapter.h
+ create mode 100644 stubs/include/connsys_compat.h
+ create mode 100644 stubs/include/linux/of_gpio.h
+ create mode 100644 stubs/include/mtk_ccci_common.h
+ create mode 100644 stubs/include/mtk_disp_notify.h
+ create mode 100644 stubs/include/mtk_wcn_cmb_stub.h
+ create mode 100644 stubs/include/wmt_build_in_adapter.h
+ create mode 100644 tools/void_remove.py
+ create mode 100644 wmt/Kbuild.vendor
+ create mode 100644 wmt/connadp_stub.c
+
+diff --git a/.gitignore b/.gitignore
+new file mode 100644
+index 0000000..4242ca2
+--- /dev/null
++++ b/.gitignore
+@@ -0,0 +1,10 @@
++*.o
++*.ko
++*.mod
++*.mod.c
++*.cmd
++.*.cmd
++Module.symvers
++modules.order
++.tmp_versions/
++*.a
+diff --git a/btif/Kbuild b/btif/Kbuild
+new file mode 100644
+index 0000000..d183993
+--- /dev/null
++++ b/btif/Kbuild
+@@ -0,0 +1,5 @@
++ccflags-y += -include $(src)/../stubs/include/connsys_compat.h
++ccflags-y += -I$(src)/common/inc -I$(src)/common/plat_inc -I$(src)/../stubs/include
++ccflags-y += -DBTIF_DBG_SUPPORT=0
++obj-m += btif_drv.o
++btif_drv-objs := common/mtk_btif.o common/mtk_btif_exp.o common/btif_dma_plat.o common/btif_plat.o
+diff --git a/btif/common/mtk_btif.c b/btif/common/mtk_btif.c
+index 718c421..dd60ff5 100644
+--- a/btif/common/mtk_btif.c
++++ b/btif/common/mtk_btif.c
+@@ -37,7 +37,7 @@
+ 
+ /*-----------static function declearation----------------*/
+ static int mtk_btif_probe(struct platform_device *pdev);
+-static int mtk_btif_remove(struct platform_device *pdev);
++static void mtk_btif_remove(struct platform_device *pdev);
+ static int mtk_btif_suspend(struct platform_device *pdev, pm_message_t state);
+ static int mtk_btif_resume(struct platform_device *pdev);
+ static int mtk_btif_drv_resume(struct device *dev);
+@@ -357,14 +357,13 @@ static int mtk_btif_probe(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
+-static int mtk_btif_remove(struct platform_device *pdev)
++static void mtk_btif_remove(struct platform_device *pdev)
+ {
+ /*Chaozhong: ToDo: to be implement*/
+ 	BTIF_INFO_FUNC("DO BTIF REMOVE\n");
+ 	mtk_btif_clear_debug_register();
+ 	platform_set_drvdata(pdev, NULL);
+ 	g_btif[0].private_data = NULL;
+-	return 0;
+ }
+ 
+ int _btif_suspend(struct _mtk_btif_ *p_btif)
+diff --git a/stubs/include/conn_dbg.h b/stubs/include/conn_dbg.h
+new file mode 100644
+index 0000000..16cb07e
+--- /dev/null
++++ b/stubs/include/conn_dbg.h
+@@ -0,0 +1,32 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Copyright (c) 2022 MediaTek Inc.
++ */
++
++#ifndef CONN_DBG_H
++#define CONN_DBG_H
++
++enum conn_dbg_log_type {
++	CONN_DBG_LOG_TYPE_HW_ERR = 0,
++	CONN_DBG_LOG_TYPE_NUM
++};
++
++/* Use this function if you want to add log everytime */
++int conn_dbg_add_log(enum conn_dbg_log_type type, const char *buf);
++
++/* Use this function if you want to add log only once. */
++#define conn_dbg_add_log_once(_type, _buf) \
++do { \
++	static int _print;\
++\
++	if (_print == 0)\
++		conn_dbg_add_log(_type, _buf);\
++	else {\
++		pr_info("%s type %d, log: [%s]. have been added %d times.",\
++			__func__, _type, _buf, _print);\
++	} \
++	_print++;\
++\
++} while (0) \
++
++#endif /* CONN_DBG_H */
+diff --git a/stubs/include/connectivity_build_in_adapter.h b/stubs/include/connectivity_build_in_adapter.h
+new file mode 100644
+index 0000000..61ab24d
+--- /dev/null
++++ b/stubs/include/connectivity_build_in_adapter.h
+@@ -0,0 +1,275 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Copyright (c) 2019 MediaTek Inc.
++ */
++
++#ifndef CONNECTIVITY_BUILD_IN_ADAPTER_H
++#define CONNECTIVITY_BUILD_IN_ADAPTER_H
++
++#include <linux/kernel.h>
++#include <linux/sched.h>
++#include <linux/mm.h>
++#include <linux/dma-mapping.h>
++#include <linux/sched/clock.h>
++#include <linux/regmap.h>
++#include <linux/regulator/consumer.h>
++#include <linux/sched/debug.h>
++//#include <mtk-clkbuf-bridge.h>
++#include <linux/notifier.h>
++
++/*******************************************************************************
++ * Clock Buffer Control
++ *
++ * The Connsys adaptation layer must provide Clock Buffer Control support
++ * should it be available from the platform.
++ * Therefore CONNADP_HAS_CLOCK_BUF_CTRL is defined based on platform chip, and
++ * is used to decide if adaptation has support on Clock Buffer Control.
++ *
++ * Each WMT platform file must still define its own CONSYS_CLOCK_BUF_CTRL to
++ * decide if it is a co-clock'd platform.
++ * It is possible that the Clock Buffer Control is available on the platform,
++ * but is not used by Connsys.
++ *
++ * For Kernel-4,4, definition of CONNADP_HAS_CLOCK_BUF_CTRL must align with:
++ *	drivers/misc/mediatek/base/power/include/mtk_clkbuf_ctl.h
++ *
++ * Platform that wishes to use Clock Buffer Control, please be sure to #include
++ * the header file above.
++ ******************************************************************************/
++#if defined(CONFIG_MACH_MT6735) || \
++	defined(CONFIG_MACH_MT6735M) || \
++	defined(CONFIG_MACH_MT6753) || \
++	defined(CONFIG_MACH_MT6739) || \
++	defined(CONFIG_MACH_MT6755) || \
++	defined(CONFIG_MACH_MT6757) || \
++	defined(CONFIG_MACH_MT6758) || \
++	defined(CONFIG_MACH_MT6759) || \
++	defined(CONFIG_MACH_MT6763) || \
++	defined(CONFIG_MACH_MT6775) || \
++	defined(CONFIG_MACH_MT6797) || \
++	defined(CONFIG_MACH_MT6799) || \
++	defined(CONFIG_MACH_MT6580) || \
++	defined(CONFIG_MACH_MT6765) || \
++	defined(CONFIG_MACH_MT6761) || \
++	defined(CONFIG_MACH_MT3967) || \
++	defined(CONFIG_MACH_MT6771) || \
++	defined(CONFIG_MACH_KIBOPLUS) || \
++	defined(CONFIG_MACH_ELBRUS)
++#define CONNADP_HAS_CLOCK_BUF_CTRL
++#define KERNEL_clk_buf_ctrl connectivity_export_clk_buf_ctrl
++void connectivity_export_clk_buf_ctrl(enum clk_buf_id id, bool onoff);
++#endif
++
++/*******************************************************************************
++ * PMIC
++ * Caller please be sure to #include:
++ *	drivers/misc/mediatek/include/mt-plat/upmu_common.h
++ ******************************************************************************/
++#define KERNEL_pmic_config_interface \
++	connectivity_export_pmic_config_interface
++#define KERNEL_pmic_read_interface \
++	connectivity_export_pmic_read_interface
++#define KERNEL_pmic_set_register_value \
++	connectivity_export_pmic_set_register_value
++#define KERNEL_pmic_get_register_value \
++	connectivity_export_pmic_get_register_value
++#define KERNEL_upmu_set_reg_value \
++	connectivity_export_upmu_set_reg_value
++
++void connectivity_export_pmic_config_interface(unsigned int RegNum,
++						unsigned int val,
++						unsigned int MASK,
++						unsigned int SHIFT);
++void connectivity_export_pmic_read_interface(unsigned int RegNum,
++						unsigned int *val,
++						unsigned int MASK,
++						unsigned int SHIFT);
++void connectivity_export_pmic_set_register_value(int flagname,
++						unsigned int val);
++unsigned short connectivity_export_pmic_get_register_value(int flagname);
++void connectivity_export_upmu_set_reg_value(unsigned int reg,
++						unsigned int reg_val);
++
++/*******************************************************************************
++ * MMC
++ * Caller please be sure to #include:
++ *	<linux/mmc/host.h>
++ *	<linux/mmc/card.h>
++ *	drivers/mmc/core/sdio_ops.h
++ ******************************************************************************/
++#define KERNEL_mmc_io_rw_direct connectivity_export_mmc_io_rw_direct
++struct mmc_card;
++int connectivity_export_mmc_io_rw_direct(struct mmc_card *card, int write,
++						unsigned int fn,
++						unsigned int addr,
++						u8 in, u8 *out);
++
++/*******************************************************************************
++ * MT6306 I2C-based GPIO Expander
++ ******************************************************************************/
++#ifdef CONFIG_MTK_MT6306_GPIO_SUPPORT
++#define KERNEL_mt6306_set_gpio_out connectivity_export_mt6306_set_gpio_out
++#define KERNEL_mt6306_set_gpio_dir connectivity_export_mt6306_set_gpio_dir
++void connectivity_export_mt6306_set_gpio_out(unsigned long pin,
++						unsigned long output);
++void connectivity_export_mt6306_set_gpio_dir(unsigned long pin,
++						unsigned long dir);
++#endif
++
++
++#ifdef CONFIG_ARCH_MT6570
++#define CPU_BOOST y
++#endif
++#ifdef CONFIG_ARCH_MT6755
++#define CPU_BOOST y
++#endif
++#ifdef CONFIG_MACH_MT6757
++#define CPU_BOOST y
++#endif
++#ifdef CONFIG_MACH_MT6758
++#define CPU_BOOST y
++#endif
++#ifdef CONFIG_MACH_MT6763
++#define CPU_BOOST y
++#endif
++#ifdef CONFIG_MACH_MT6799
++#define CPU_BOOST y
++#endif
++#ifdef CONFIG_MACH_MT6739
++#define CPU_BOOST y
++#endif
++#ifdef CPU_BOOST
++#include "mtk_ppm_api.h"
++#include "mtk_spm_resource_req.h"
++#endif
++
++#define KERNEL_show_stack connectivity_export_show_stack
++#define KERNEL_tracing_record_cmdline connectivity_export_tracing_record_cmdline
++#define KERNEL_dump_thread_state connectivity_export_dump_thread_state
++
++#ifdef CPU_BOOST
++#define KERNEL_mt_ppm_sysboost_freq connectivity_export_mt_ppm_sysboost_freq
++#define KERNEL_mt_ppm_sysboost_core connectivity_export_mt_ppm_sysboost_core
++#define KERNEL_mt_ppm_sysboost_set_core_limit \
++		connectivity_export_mt_ppm_sysboost_set_core_limit
++#define KERNEL_mt_ppm_sysboost_set_freq_limit \
++		connectivity_export_mt_ppm_sysboost_set_freq_limit
++#define KERNEL_spm_resource_req  connectivity_export_spm_resource_req
++#else
++#define KERNEL_mt_ppm_sysboost_freq
++#define KERNEL_mt_ppm_sysboost_core
++#define KERNEL_mt_ppm_sysboost_set_core_limit
++#define KERNEL_mt_ppm_sysboost_set_freq_limit
++#define KERNEL_spm_resource_req
++#endif
++extern void tracing_record_cmdline(struct task_struct *tsk);
++#ifdef CPU_BOOST
++extern void mt_ppm_sysboost_freq(enum ppm_sysboost_user user,
++				 unsigned int freq);
++extern void mt_ppm_sysboost_core(enum ppm_sysboost_user user,
++				 unsigned int core_num);
++extern void mt_ppm_sysboost_set_core_limit(enum ppm_sysboost_user user,
++					   unsigned int cluster,
++					   int min_core, int max_core);
++extern void mt_ppm_sysboost_set_freq_limit(enum ppm_sysboost_user user,
++					   unsigned int cluster,
++					   int min_freq, int max_freq);
++extern bool spm_resource_req(unsigned int user, unsigned int req_mask);
++#endif
++
++#ifdef CONFIG_ARM64
++extern void __flush_dcache_area(void *addr, size_t len);
++#else
++extern void v7_flush_kern_dcache_area(void *addr, size_t len);
++#endif
++
++void connectivity_export_show_stack(struct task_struct *tsk, unsigned long *sp);
++void connectivity_export_dump_thread_state(const char *name);
++void connectivity_export_tracing_record_cmdline(struct task_struct *tsk);
++
++
++struct connsys_state_info {
++	unsigned int chip_info;
++	phys_addr_t emi_phy_addr;
++};
++enum conn_event_type {
++	conn_pwr_off = 0,
++	conn_pwr_on = 1,
++	conn_wifi_on = 2,
++	conn_wifi_off = 3,
++	conn_bt_on = 4,
++	conn_bt_off = 5,
++};
++void connectivity_export_conap_scp_init(unsigned int chip_info, phys_addr_t emi_phy_addr);
++void connectivity_export_conap_scp_deinit(void);
++
++void connectivity_register_state_notifier(struct notifier_block *nb);
++void connectivity_unregister_state_notifier(struct notifier_block *nb);
++void connectivity_export_conap_scp_state_change(enum conn_event_type type);
++
++/* HIF debug */
++void connectivity_register_cmd_handler(void (*cmd_hdlr)(int drv_type, int cmd, int param));
++void connectivity_unregister_cmd_handler(void);
++
++enum conn_hif_dbg_drv_type {
++	CONN_HIF_DBG_WF = 0,
++	CONN_HIF_DBG_BT = 1,
++};
++enum conn_hif_dbg_cmd {
++	CONN_HIF_DBG_CMD_PCLOG = 0,
++	CONN_HIF_DBG_CMD_PCIE = 1,
++	CONN_HIF_DBG_CMD_UART = 2,
++};
++void connectivity_export_conap_scp_trigger_cmd(enum conn_hif_dbg_drv_type drv_type,
++						enum conn_hif_dbg_cmd cmd, int param);
++
++#ifdef CPU_BOOST
++void connectivity_export_mt_ppm_sysboost_freq(enum ppm_sysboost_user user,
++					      unsigned int freq);
++void connectivity_export_mt_ppm_sysboost_core(enum ppm_sysboost_user user,
++					      unsigned int core_num);
++void connectivity_export_mt_ppm_sysboost_set_core_limit(
++				enum ppm_sysboost_user user,
++				unsigned int cluster,
++				int min_core, int max_core);
++void connectivity_export_mt_ppm_sysboost_set_freq_limit(
++				enum ppm_sysboost_user user,
++				unsigned int cluster,
++				int min_freq, int max_freq);
++bool connectivity_export_spm_resource_req(unsigned int user,
++				unsigned int req_mask);
++#endif
++
++/*********************************************
++ * copy from
++ * kernel-3.18/include/linux/ftrace_event.h
++ * kernel-4.4/include/linux/trace_events.h
++ *
++ * event_trace_printk()
++ *********************************************/
++#ifndef CONFIG_MACH_MT6739
++#define KERNEL_event_trace_printk(ip, fmt, args...)               \
++do {                                                              \
++	__trace_printk_check_format(fmt, ##args);                 \
++	KERNEL_tracing_record_cmdline(current);                   \
++	if (__builtin_constant_p(fmt)) {                          \
++		static const char *trace_printk_fmt __used        \
++		__section("__trace_printk_fmt") =                   \
++		__builtin_constant_p(fmt) ? fmt : NULL;           \
++		__trace_bprintk(ip, trace_printk_fmt, ##args);    \
++	} else                                                    \
++		__trace_printk(ip, fmt, ##args);                  \
++} while (0)
++#endif
++/******************************************************************************
++ * GPIO dump information
++ ******************************************************************************/
++#ifndef CONFIG_MTK_GPIO
++#define KERNEL_gpio_dump_regs_range connectivity_export_dump_gpio_info
++extern void gpio_dump_regs_range(int start, int end);
++void connectivity_export_dump_gpio_info(int start, int end);
++#endif
++
++int connectivity_export_gpio_get_tristate_input(unsigned int pin);
++
++#endif /* CONNECTIVITY_BUILD_IN_ADAPTER_H */
+diff --git a/stubs/include/connsys_compat.h b/stubs/include/connsys_compat.h
+new file mode 100644
+index 0000000..2de9cd3
+--- /dev/null
++++ b/stubs/include/connsys_compat.h
+@@ -0,0 +1,43 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Compatibility shims for building MediaTek's CONNSYS vendor drivers (written
++ * for Android 5.15/6.1 kernels) against a current mainline kernel. Forced
++ * into every translation unit with -include.
++ */
++#ifndef CONNSYS_COMPAT_H
++#define CONNSYS_COMPAT_H
++
++#include <linux/string.h>
++#include <linux/version.h>
++
++/* strncpy() was removed from the kernel; keep its exact semantics here. */
++static inline char *connsys_strncpy(char *dst, const char *src, size_t n)
++{
++	size_t i;
++
++	for (i = 0; i < n && src[i]; i++)
++		dst[i] = src[i];
++	for (; i < n; i++)
++		dst[i] = '\0';
++	return dst;
++}
++#define strncpy connsys_strncpy
++
++#include <linux/timer.h>
++/* Timer API renames. */
++#define del_timer(t) timer_delete(t)
++#define del_timer_sync(t) timer_delete_sync(t)
++#ifndef from_timer
++#define from_timer(var, callback_timer, timer_fieldname) \
++	timer_container_of(var, callback_timer, timer_fieldname)
++#include <linux/alarmtimer.h>
++/* alarm_start_relative() folded into alarm_start_timer(). */
++#define alarm_start_relative(a, k) alarm_start_timer(a, k, true)
++
++#endif
++
++#include <linux/alarmtimer.h>
++/* alarm_start_relative() folded into alarm_start_timer(). */
++#define alarm_start_relative(a, k) alarm_start_timer(a, k, true)
++
++#endif
+diff --git a/stubs/include/linux/of_gpio.h b/stubs/include/linux/of_gpio.h
+new file mode 100644
+index 0000000..5af699e
+--- /dev/null
++++ b/stubs/include/linux/of_gpio.h
+@@ -0,0 +1,18 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * <linux/of_gpio.h> is gone from mainline. The CONNSYS drivers only look up
++ * optional board GPIOs (antenna swap, external chip pins) that this board
++ * does not describe, so the lookup reports "not present".
++ */
++#ifndef CONNSYS_OF_GPIO_H
++#define CONNSYS_OF_GPIO_H
++#include <linux/of.h>
++#include <linux/gpio.h>
++#include <linux/errno.h>
++
++static inline int of_get_named_gpio(const struct device_node *np,
++				    const char *propname, int index)
++{
++	return -ENOENT;
++}
++#endif
+diff --git a/stubs/include/mtk_ccci_common.h b/stubs/include/mtk_ccci_common.h
+new file mode 100644
+index 0000000..0b8ee04
+--- /dev/null
++++ b/stubs/include/mtk_ccci_common.h
+@@ -0,0 +1,9 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * The modem (CCCI) drivers are not present on mainline; the CONNSYS code only
++ * uses them under CONFIG_MTK_ECCCI_DRIVER (the modem direct path) and for
++ * coexistence messages, which stay off.
++ */
++#ifndef CONNSYS_CCCI_STUB_H
++#define CONNSYS_CCCI_STUB_H
++#endif
+diff --git a/stubs/include/mtk_disp_notify.h b/stubs/include/mtk_disp_notify.h
+new file mode 100644
+index 0000000..815575c
+--- /dev/null
++++ b/stubs/include/mtk_disp_notify.h
+@@ -0,0 +1,28 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * MediaTek's display blank notifier (vendor DRM driver) does not exist on
++ * mainline. The CONNSYS drivers only use it to relax power management while
++ * the screen is off, so registration succeeds and no event is ever sent.
++ */
++#ifndef __MTK_DISP_NOTIFY_H__
++#define __MTK_DISP_NOTIFY_H__
++#include <linux/notifier.h>
++
++#define MTK_DISP_EARLY_EVENT_BLANK	0x00
++#define MTK_DISP_EVENT_BLANK		0x01
++enum {
++	MTK_DISP_BLANK_UNBLANK,
++	MTK_DISP_BLANK_POWERDOWN,
++};
++
++static inline int mtk_disp_notifier_register(const char *source,
++					     struct notifier_block *nb)
++{
++	return 0;
++}
++
++static inline int mtk_disp_notifier_unregister(struct notifier_block *nb)
++{
++	return 0;
++}
++#endif
+diff --git a/stubs/include/mtk_wcn_cmb_stub.h b/stubs/include/mtk_wcn_cmb_stub.h
+new file mode 100644
+index 0000000..2c4e2d7
+--- /dev/null
++++ b/stubs/include/mtk_wcn_cmb_stub.h
+@@ -0,0 +1,190 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Copyright (c) 2019 MediaTek Inc.
++ */
++
++/*! \file
++ *   \brief  Declaration of library functions
++ *
++ *   Any definitions in this file will be shared among GLUE Layer
++ *   and internal Driver Stack.
++ */
++
++#ifndef _MTK_WCN_CMB_STUB_H_
++#define _MTK_WCN_CMB_STUB_H_
++
++#include <linux/pm.h>
++
++/*******************************************************************************
++ *                        C O M P I L E R   F L A G S
++ *******************************************************************************
++ */
++
++/*******************************************************************************
++ *                                M A C R O S
++ *******************************************************************************
++ */
++/* Audio GPIO naming style for 73/75/77 */
++/* #define MTK_WCN_CMB_AUD_IO_NAMING_STYLE_0 1 */
++/* Audio GPIO naming style for 89/8135 */
++/* #define MTK_WCN_CMB_AUD_IO_NAMING_STYLE_1 1 */
++/* Audio GPIO naming style for 6592 */
++/* #define MTK_WCN_CMB_AUD_IO_NAMING_STYLE_2 1 */
++/* Audio GPIO naming style for 6595 */
++#define MTK_WCN_CMB_AUD_IO_NAMING_STYLE_3 1
++#define MTK_WCN_CMB_FOR_SDIO_1V_AUTOK 1
++
++/*******************************************************************************
++ *                   E X T E R N A L   R E F E R E N C E S
++ *******************************************************************************
++ */
++
++/*******************************************************************************
++ *                             C O N S T A N T S
++ *******************************************************************************
++ */
++
++/*******************************************************************************
++ *                            D A T A   T Y P E S
++ *******************************************************************************
++ */
++enum CMB_STUB_AIF_X {
++	CMB_STUB_AIF_0 = 0,	/* 0000: BT_PCM_OFF & FM analog (line in/out) */
++	CMB_STUB_AIF_1 = 1,	/* 0001: BT_PCM_ON & FM analog (in/out) */
++	CMB_STUB_AIF_2 = 2,	/* 0010: BT_PCM_OFF & FM digital (I2S) */
++	CMB_STUB_AIF_3 = 3,	/* 0011: BT_PCM_ON & FM digital (I2S) */
++				/* invalid in 73evb & 1.2 phone configuration */
++	CMB_STUB_AIF_4 = 4,	/* 0100: BT_I2S & FM disable */
++				/* in special projects, e.g. protea */
++	CMB_STUB_AIF_MAX = 5,
++};
++
++/*COMBO_CHIP_AUDIO_PIN_CTRL*/
++enum CMB_STUB_AIF_CTRL {
++	CMB_STUB_AIF_CTRL_DIS = 0,
++	CMB_STUB_AIF_CTRL_EN = 1,
++	CMB_STUB_AIF_CTRL_MAX = 2,
++};
++
++enum COMBO_FUNC_TYPE {
++	COMBO_FUNC_TYPE_BT = 0,
++	COMBO_FUNC_TYPE_FM = 1,
++	COMBO_FUNC_TYPE_GPS = 2,
++	COMBO_FUNC_TYPE_WIFI = 3,
++	COMBO_FUNC_TYPE_WMT = 4,
++	COMBO_FUNC_TYPE_STP = 5,
++	COMBO_FUNC_TYPE_NUM = 6
++};
++
++enum COMBO_IF {
++	COMBO_IF_UART = 0,
++	COMBO_IF_MSDC = 1,
++	COMBO_IF_BTIF = 2,
++	COMBO_IF_MAX,
++};
++
++typedef void (*wmt_bgf_eirq_cb) (void);
++typedef int (*wmt_aif_ctrl_cb) (enum CMB_STUB_AIF_X, enum CMB_STUB_AIF_CTRL);
++typedef void (*wmt_func_ctrl_cb) (unsigned int, unsigned int);
++typedef signed long (*wmt_thermal_query_cb) (void);
++typedef int (*wmt_trigger_assert_cb) (void);
++typedef int (*wmt_deep_idle_ctrl_cb) (unsigned int);
++typedef int (*wmt_func_do_reset) (unsigned int);
++
++/* for DVFS driver do 1v autok */
++#if MTK_WCN_CMB_FOR_SDIO_1V_AUTOK
++typedef unsigned int (*wmt_get_drv_status)(unsigned int);
++#endif
++typedef void (*wmt_clock_fail_dump_cb) (void);
++
++typedef void (*msdc_sdio_irq_handler_t) (void *); /* external irq handler */
++typedef void (*pm_callback_t) (pm_message_t state, void *data);
++
++struct sdio_ops {
++	void (*sdio_request_eirq)(msdc_sdio_irq_handler_t irq_handler,
++			void *data);
++	void (*sdio_enable_eirq)(void);
++	void (*sdio_disable_eirq)(void);
++	void (*sdio_register_pm)(pm_callback_t pm_cb, void *data);
++};
++
++struct _CMB_STUB_CB_ {
++	unsigned int size;	/* structure size */
++	/*wmt_bgf_eirq_cb bgf_eirq_cb; */
++	/* remove bgf_eirq_cb from stub. handle it in platform */
++	wmt_aif_ctrl_cb aif_ctrl_cb;
++	wmt_func_ctrl_cb func_ctrl_cb;
++	wmt_thermal_query_cb thermal_query_cb;
++	wmt_trigger_assert_cb trigger_assert_cb;
++	wmt_deep_idle_ctrl_cb deep_idle_ctrl_cb;
++	wmt_func_do_reset wmt_do_reset_cb;
++#if MTK_WCN_CMB_FOR_SDIO_1V_AUTOK
++	wmt_get_drv_status get_drv_status_cb;
++#endif
++	wmt_clock_fail_dump_cb clock_fail_dump_cb;
++};
++
++/*******************************************************************************
++ *                           P U B L I C   D A T A
++ *******************************************************************************
++ */
++
++/*******************************************************************************
++ *                          P R I V A T E   D A T A
++ *******************************************************************************
++ */
++
++/*******************************************************************************
++ *                 F U N C T I O N   D E C L A R A T I O N S
++ *******************************************************************************
++ */
++
++extern struct sdio_ops mt_sdio_ops[4];
++
++extern int mtk_wcn_cmb_stub_reg(struct _CMB_STUB_CB_ *p_stub_cb);
++extern int mtk_wcn_cmb_stub_unreg(void);
++
++extern int mtk_wcn_cmb_stub_aif_ctrl(enum CMB_STUB_AIF_X state,
++		enum CMB_STUB_AIF_CTRL ctrl);
++
++static inline int mtk_wcn_cmb_stub_audio_ctrl(enum CMB_STUB_AIF_X state)
++{
++/* return mtk_wcn_cmb_stub_aif_ctrl(state, 1); */
++	return 0;
++}
++
++extern int mt_combo_plt_enter_deep_idle(enum COMBO_IF src);
++extern int mt_combo_plt_exit_deep_idle(enum COMBO_IF src);
++
++/* Use new mtk_wcn_stub APIs instead of old mt_combo ones for kernel to control
++ * function on/off.
++ */
++extern void mtk_wcn_cmb_stub_func_ctrl(unsigned int type, unsigned int on);
++extern int mtk_wcn_cmb_stub_query_ctrl(void);
++extern int mtk_wcn_cmb_stub_trigger_assert(void);
++extern void mtk_wcn_cmb_stub_clock_fail_dump(void);
++extern int board_sdio_ctrl(unsigned int sdio_port_num, unsigned int on);
++extern int mtk_wcn_sdio_irq_flag_set(int falg);
++
++#if MTK_WCN_CMB_FOR_SDIO_1V_AUTOK
++extern int mtk_wcn_cmb_stub_1vautok_for_dvfs(void);
++#endif
++
++extern int mtk_wcn_wmt_chipid_query(void);
++extern void mtk_wcn_wmt_set_chipid(int chipid);
++
++/* mtk_uart_pdn_enable -- request uart port enter/exit deep idle mode,
++ * this API is defined in uart driver
++ *
++ * @ port - uart port name, Eg: "ttyMT0", "ttyMT1", "ttyMT2"
++ * @ enable - "1", enable deep idle; "0", disable deep idle
++ *
++ * Return 0 if success, else -1
++ */
++extern unsigned int mtk_uart_pdn_enable(char *port, int enable);
++/*******************************************************************************
++ *                             F U N C T I O N S
++ *******************************************************************************
++ */
++
++#endif /* _MTK_WCN_CMB_STUB_H_ */
+diff --git a/stubs/include/wmt_build_in_adapter.h b/stubs/include/wmt_build_in_adapter.h
+new file mode 100644
+index 0000000..68f9f8b
+--- /dev/null
++++ b/stubs/include/wmt_build_in_adapter.h
+@@ -0,0 +1,58 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Copyright (c) 2019 MediaTek Inc.
++ */
++
++#ifndef WMT_BUILD_IN_ADAPTER_H
++#define WMT_BUILD_IN_ADAPTER_H
++
++#include <mtk_wcn_cmb_stub.h>
++#include <linux/types.h>
++#include <linux/fs.h>
++
++/*******************************************************************************
++ * Bridging from platform -> wmt_drv.ko
++ ******************************************************************************/
++typedef int (*wmt_bridge_thermal_query_cb)(void);
++typedef int (*wmt_bridge_trigger_assert_cb)(void);
++typedef void (*wmt_bridge_connsys_clock_fail_dump_cb)(void);
++
++typedef int (*wmt_bridge_conninfra_reg_readable)(void);
++typedef int (*wmt_bridge_conninfra_reg_is_bus_hang)(void);
++
++typedef ssize_t (*wmt_bridge_debug_write_cb)(struct file *, const char __user *, size_t, loff_t *);
++typedef ssize_t (*wmt_bridge_debug_read_cb)(struct file *, char __user *, size_t, loff_t *);
++
++
++struct wmt_platform_bridge {
++	wmt_bridge_thermal_query_cb thermal_query_cb;
++	wmt_bridge_trigger_assert_cb trigger_assert_cb;
++	wmt_bridge_connsys_clock_fail_dump_cb clock_fail_dump_cb;
++
++	/* for CONNAC 2 */
++	wmt_bridge_conninfra_reg_readable conninfra_reg_readable_cb;
++	wmt_bridge_conninfra_reg_is_bus_hang conninfra_reg_is_bus_hang_cb;
++};
++
++void wmt_export_platform_bridge_register(struct wmt_platform_bridge *cb);
++void wmt_export_platform_bridge_unregister(void);
++
++struct wmt_platform_dbg_bridge {
++	ssize_t (*write_cb)(struct file *filep, const char __user *buffer, size_t count,
++						loff_t *f_pos);
++	ssize_t (*read_cb)(struct file *filep, char __user *buffer, size_t count, loff_t *f_pos);
++};
++void wmt_export_platform_dbg_bridge_register(const struct wmt_platform_dbg_bridge *cb);
++void wmt_export_platform_dbg_bridge_unregister(void);
++
++/*******************************************************************************
++ * SDIO integration with platform MMC driver
++ ******************************************************************************/
++extern unsigned int wifi_irq;
++extern pm_callback_t mtk_wcn_cmb_sdio_pm_cb;
++extern void *mtk_wcn_cmb_sdio_pm_data;
++
++void wmt_export_mtk_wcn_cmb_sdio_disable_eirq(void);
++int wmt_export_mtk_wcn_sdio_irq_flag_set(int flag);
++
++#endif /* WMT_BUILD_IN_ADAPTER_H */
+diff --git a/tools/void_remove.py b/tools/void_remove.py
+new file mode 100644
+index 0000000..c5bb7a5
+--- /dev/null
++++ b/tools/void_remove.py
+@@ -0,0 +1,19 @@
++#!/usr/bin/env python3
++"""Turn a platform_driver .remove callback into the void-returning form that
++mainline requires: void_remove.py FILE FUNC."""
++import re, sys
++path, fn = sys.argv[1], sys.argv[2]
++s = open(path).read()
++# prototypes and the definition
++s = re.sub(r'static\s+(?:int|INT32)\s+' + fn + r'\s*\(', 'static void ' + fn + '(', s)
++m = re.search(r'static void ' + fn + r'\([^)]*\)\s*\{', s)
++assert m, 'definition not found'
++i = m.end(); depth = 1
++while depth:
++    c = s[i]
++    depth += (c == '{') - (c == '}')
++    i += 1
++body = s[m.end():i]
++body = re.sub(r'return\s+[^;]+;', 'return;', body)
++s = s[:m.end()] + body + s[i:]
++open(path, 'w').write(s)
+diff --git a/wmt/Kbuild b/wmt/Kbuild
+index ffeaefd..bab14b7 100644
+--- a/wmt/Kbuild
++++ b/wmt/Kbuild
+@@ -1,296 +1,85 @@
+-ccflags-y :=
+-ifeq ($(MTK_PLATFORM),)
+-ifneq ($(MTK_PLATFORM_WMT),)
+-MTK_PLATFORM := $(shell echo $(MTK_PLATFORM_WMT) | tr A-Z a-z)
+-endif
+-endif
+-
+-ifeq ($(MTK_PLATFORM),)
+-ifneq ($(CONFIG_MTK_PLATFORM),)
+-MTK_PLATFORM := $(subst $(quote),,$(CONFIG_MTK_PLATFORM))
+-endif
+-endif
+-
+-CONNSYS_PLATFORM := $(TARGET_BOARD_PLATFORM_WMT)
+-PRIORITY_TABLE_MTK_PLATFORM := mt6735
+-
+-ifeq ($(CONNSYS_PLATFORM),)
+-CONNSYS_PLATFORM := $(MTK_PLATFORM)
+-else
+-ifneq ($(filter $(PRIORITY_TABLE_MTK_PLATFORM), $(MTK_PLATFORM)),)
+-CONNSYS_PLATFORM := $(MTK_PLATFORM)
+-endif
+-endif
+-
+-###############################################################################
+-# Necessary Check
+-
+-ifneq ($(CONFIG_MTK_COMBO),)
+-
+-ifneq ($(KERNEL_OUT),)
+-    ccflags-y += -imacros $(KERNEL_OUT)/include/generated/autoconf.h
+-endif
+-
+-ifeq ($(TARGET_BUILD_VARIANT),$(filter $(TARGET_BUILD_VARIANT),userdebug user))
+-    #ldflags-y += -s
+-endif
+-
+-# Force build fail on modpost warning
+-KBUILD_MODPOST_FAIL_ON_WARNINGS := y
+-###############################################################################
+-
+-#ccflags-y += -D MTK_WCN_REMOVE_KERNEL_MODULE
+-ifeq ($(CONFIG_ARM64), y)
+-    ccflags-y += -D CONFIG_MTK_WCN_ARM64
+-endif
+-
+-ifeq ($(CONFIG_MTK_CONN_LTE_IDC_SUPPORT),y)
+-    ccflags-y += -D WMT_IDC_SUPPORT=1
+-else
+-    ccflags-y += -D WMT_IDC_SUPPORT=0
+-endif
++# wmt_drv for MT6835 (CONNAC 1.x, BTIF host interface), built out of tree
++# against mainline. Derived from Kbuild.vendor with the MT6835 settings of
++# the stock build (CONFIG_MTK_COMBO_CHIP_CONSYS_6835, CONFIG_MTK_BTIF).
++KO_CODE_PATH := $(src)
++STUBS := $(src)/../stubs/include
++
++ccflags-y += -include $(STUBS)/connsys_compat.h -I$(STUBS)
++ccflags-y += -I$(src)/../btif/common/inc -I$(srctree)/drivers/mmc/core
++ccflags-y += -Wno-strict-prototypes
++ccflags-y += -D CONFIG_MTK_WCN_ARM64 -D WMT_IDC_SUPPORT=0
+ ccflags-y += -D MTK_WCN_WMT_STP_EXP_SYMBOL_ABSTRACT
+-
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(MTK_PLATFORM)/include
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(MTK_PLATFORM)/include/mach
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/$(MTK_PLATFORM)
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include/clkbuf_v1
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include/clkbuf_v1/$(MTK_PLATFORM)
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/btif/common/inc
+-ifeq ($(strip $(MTK_PLATFORM)), mt6735)
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/eccci1
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/eccci1/$(MTK_PLATFORM)
+-else
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/eccci
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/eccci/$(MTK_PLATFORM)
+-endif
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/eemcs
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/conn_md/include
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/mach/$(MTK_PLATFORM)/include/mach
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/emi/submodule
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/emi/$(MTK_PLATFORM)
+-ifeq ($(CONFIG_MTK_PMIC_CHIP_MT6358),y)
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/pmic/include/mt6358
+-endif
+-ifeq ($(CONFIG_MTK_PMIC_CHIP_MT6359),y)
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/pmic/include/mt6359
+-endif
+-ifeq ($(CONFIG_MTK_PMIC_CHIP_MT6359P),y)
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/pmic/include/mt6359p
+-endif
+-ccflags-y += -I$(srctree)/drivers/mmc/core
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/common
+-ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat
+-ccflags-y += -I$(srctree)/drivers/gpu/drm/mediatek/mediatek_v2
+-ccflags-y += -I$(srctree)/drivers/clk/mediatek
+-###############################################################################
+-
+-
+-ccflags-y += -Werror $(call cc-disable-warning,unused-but-set-variable)
+-
+-ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6628),y)
+-    ccflags-y += -D MT6628
+-    ccflags-y += -D MERGE_INTERFACE_SUPPORT
+-endif
+-ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6630),y)
+-    ccflags-y += -D MT6630
+-ifneq ($(CONFIG_ARCH_MT2601),y)
+-    ccflags-y += -D MERGE_INTERFACE_SUPPORT
+-endif
+-endif
+-
+-ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6632),y)
+-    ccflags-y += -D MT6632
+-    ccflags-y += -D MERGE_INTERFACE_SUPPORT
+-endif
+-
+-#obj-y   +=  common_main/
+-#obj-y   +=  common_detect/
+-
+-ifneq ($(filter MT6631,$(MTK_CONSYS_ADIE)),)
+-    ccflags-y += -D CONSYS_PMIC_CTRL_6635=0
+-else
+-    ccflags-y += -D CONSYS_PMIC_CTRL_6635=1
+-endif
+-
+-###############################################################################
+-MODULE_NAME := wmt_drv
+-ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
+-$(warning $(MODULE_NAME) build-in boot.img)
+-obj-y += $(MODULE_NAME).o
+-else
+-$(warning $(MODULE_NAME) is kernel module)
+-obj-m += $(MODULE_NAME).o
+-endif
+-
+-###############################################################################
+-# common_detect
+-###############################################################################
+-ccflags-y += -I$(srctree)/arch/arm/mach-$(MTK_PLATFORM)/$(ARCH_MTK_PROJECT)/dct/dct
+-ccflags-y += -DWMT_PLAT_ALPS=1
+-
+-COMBO_CHIP_SUPPORT := false
+-ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6620E3),y)
+-    COMBO_CHIP_SUPPORT := true
+-endif
+-ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6628),y)
+-    COMBO_CHIP_SUPPORT := true
+-endif
+-ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6630),y)
+-    COMBO_CHIP_SUPPORT := true
+-endif
+-ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6632),y)
+-    COMBO_CHIP_SUPPORT := true
+-endif
+-ifeq ($(COMBO_CHIP_SUPPORT), true)
+-    ccflags-y += -D MTK_WCN_COMBO_CHIP_SUPPORT
+-endif
+-
+-KO_CODE_PATH := $(if $(filter /%,$(src)),,$(srctree)/)$(src)
++ccflags-y += -D CONSYS_PMIC_CTRL_6635=0
++ccflags-y += -DWMT_PLAT_ALPS=1 -D WMT_UART_RX_MODE_WORK=0 -D WMT_SDIO_MODE=1
++ccflags-y += -D WMT_CREATE_NODE_DYNAMIC=1 -D WMT_DBG_SUPPORT=1
++ccflags-y += -D WMT_DEVAPC_DBG_SUPPORT=0
++ccflags-y += -Wno-unused-but-set-variable
+ 
+ ccflags-y += -I$(KO_CODE_PATH)/common_main/linux/include
+ ccflags-y += -I$(KO_CODE_PATH)/common_detect/drv_init/inc
+ ccflags-y += -I$(KO_CODE_PATH)/common_detect
+ ccflags-y += -I$(KO_CODE_PATH)/debug_utility
+-
+-$(MODULE_NAME)-objs += common_detect/wmt_detect_pwr.o
+-$(MODULE_NAME)-objs += common_detect/wmt_detect.o
+-$(MODULE_NAME)-objs += common_detect/sdio_detect.o
+-$(MODULE_NAME)-objs += common_detect/mtk_wcn_stub_alps.o
+-$(MODULE_NAME)-objs += common_detect/wmt_gpio.o
+-
+-$(MODULE_NAME)-objs += common_detect/drv_init/fm_drv_init.o
+-$(MODULE_NAME)-objs += common_detect/drv_init/conn_drv_init.o
+-$(MODULE_NAME)-objs += common_detect/drv_init/bluetooth_drv_init.o
+-$(MODULE_NAME)-objs += common_detect/drv_init/wlan_drv_init.o
+-$(MODULE_NAME)-objs += common_detect/drv_init/common_drv_init.o
+-$(MODULE_NAME)-objs += common_detect/drv_init/gps_drv_init.o
+-
+-
+-###############################################################################
+-# common_main
+-###############################################################################
+-ccflags-y += -I$(KO_CODE_PATH)/common_main/linux/include
+ ccflags-y += -I$(KO_CODE_PATH)/common_main/linux/pri/include
+ ccflags-y += -I$(KO_CODE_PATH)/common_main/platform/include
+ ccflags-y += -I$(KO_CODE_PATH)/common_main/core/include
+ ccflags-y += -I$(KO_CODE_PATH)/common_main/include
+ 
+-ccflags-y += -D WMT_PLAT_ALPS=1
+-ccflags-y += -D WMT_UART_RX_MODE_WORK=0 # 1. work thread 0. tasklet
+-ccflags-y += -D WMT_SDIO_MODE=1
+-ccflags-y += -D WMT_CREATE_NODE_DYNAMIC=1
+-
+-ifneq ($(TARGET_BUILD_VARIANT),eng)
+-ifeq ($(CONFIG_EXTREME_LOW_RAM), y)
+-ccflags-y += -DLOG_STP_DEBUG_DISABLE
+-endif
+-endif
+-
+-ifneq ($(TARGET_BUILD_VARIANT), user)
+-    ccflags-y += -D WMT_DBG_SUPPORT=1
+-else
+-    ccflags-y += -D WMT_DBG_SUPPORT=0
+-endif
+-
+-ifeq ($(CONFIG_MTK_DEVAPC),y)
+-    ccflags-y += -D WMT_DEVAPC_DBG_SUPPORT=1
+-else
+-    ccflags-y += -D WMT_DEVAPC_DBG_SUPPORT=0
+-endif
+-
+-ifeq ($(CONFIG_ARCH_MT6580), y)
+-ccflags-y += -D CFG_WMT_READ_EFUSE_VCN33
+-endif
+-
+-ifeq ($(findstring evb, $(MTK_PROJECT)), evb)
+-ccflags-y += -D CFG_WMT_EVB
+-endif
+-
+-KERNEL_VERSION_SUPPORT_CHIPID_LIST := $(patsubst %Y,%,$(patsubst %N,,$(patsubst %Ny,%Y,$(foreach chipid,$(patsubst mt%.c,%,$(notdir $(wildcard $(KO_CODE_PATH)/common_main/platform/mt[0-9][0-9][0-9][0-9].c))),$(chipid)N$(CONFIG_MTK_COMBO_CHIP_CONSYS_$(chipid))))))
+-$(warning KERNEL_VERSION_SUPPORT_CHIPID_LIST=[$(KERNEL_VERSION_SUPPORT_CHIPID_LIST)])
+-
+-ifeq ($(KERNEL_VERSION_SUPPORT_CHIPID_LIST),)
+-ifneq ($(CONNSYS_PLATFORM),)
+-ifneq ($(wildcard $(KO_CODE_PATH)/common_main/platform/$(CONNSYS_PLATFORM).c),)
+-$(MODULE_NAME)-objs += common_main/platform/$(CONNSYS_PLATFORM).o
+-ifneq ($(wildcard $(KO_CODE_PATH)/common_main/platform/$(CONNSYS_PLATFORM)_dbg.c),)
+-$(MODULE_NAME)-objs += common_main/platform/$(CONNSYS_PLATFORM)_dbg.o
+-endif
+-ifneq ($(wildcard $(KO_CODE_PATH)/common_main/platform/$(CONNSYS_PLATFORM)_pos_gen.c),)
+-$(MODULE_NAME)-objs += common_main/platform/$(CONNSYS_PLATFORM)_pos_gen.o
+-endif
+-endif
+-endif
+-else
+-$(MODULE_NAME)-objs += $(patsubst %,common_main/platform/mt%.o,$(KERNEL_VERSION_SUPPORT_CHIPID_LIST))
+-SUPPORT_DEBUG_CHIPID_LIST = $(patsubst %.c,common_main/platform/%.o,$(notdir $(wildcard $(patsubst %,$(KO_CODE_PATH)/common_main/platform/mt%_dbg.c,$(KERNEL_VERSION_SUPPORT_CHIPID_LIST)))))
+-ifneq ($(SUPPORT_DEBUG_CHIPID_LIST),)
+-$(MODULE_NAME)-objs += $(SUPPORT_DEBUG_CHIPID_LIST)
+-endif
+-SUPPORT_AUTO_GEN_CHIPID_LIST = $(patsubst %.c,common_main/platform/%.o,$(notdir $(wildcard $(patsubst %,$(KO_CODE_PATH)/common_main/platform/mt%_pos_gen.c,$(KERNEL_VERSION_SUPPORT_CHIPID_LIST)))))
+-ifneq ($(SUPPORT_AUTO_GEN_CHIPID_LIST),)
+-$(MODULE_NAME)-objs += $(SUPPORT_AUTO_GEN_CHIPID_LIST)
+-endif
+-endif
+-
+-#$(MODULE_NAME)-objs += common_main/platform/wmt_plat_stub.o
+-$(MODULE_NAME)-objs += common_main/platform/wmt_plat_alps.o
+-$(MODULE_NAME)-objs += common_main/platform/mtk_wcn_consys_hw.o
+-$(MODULE_NAME)-objs += common_main/platform/mtk_wcn_dump_util.o
+-$(MODULE_NAME)-objs += common_main/platform/mtk_wcn_cmb_hw.o
+-
+-$(MODULE_NAME)-objs += common_main/core/wmt_ic_6628.o
+-$(MODULE_NAME)-objs += common_main/core/wmt_conf.o
+-$(MODULE_NAME)-objs += common_main/core/stp_core.o
+-$(MODULE_NAME)-objs += common_main/core/wmt_ctrl.o
+-$(MODULE_NAME)-objs += common_main/core/wmt_func.o
+-$(MODULE_NAME)-objs += common_main/core/wmt_core.o
+-$(MODULE_NAME)-objs += common_main/core/psm_core.o
+-$(MODULE_NAME)-objs += common_main/core/wmt_ic_soc.o
+-$(MODULE_NAME)-objs += common_main/core/wmt_lib.o
+-$(MODULE_NAME)-objs += common_main/core/wmt_ic_6620.o
+-$(MODULE_NAME)-objs += common_main/core/stp_exp.o
+-$(MODULE_NAME)-objs += common_main/core/wmt_ic_6632.o
+-$(MODULE_NAME)-objs += common_main/core/wmt_exp.o
+-$(MODULE_NAME)-objs += common_main/core/btm_core.o
+-$(MODULE_NAME)-objs += common_main/core/wmt_ic_6630.o
+-
+-$(MODULE_NAME)-objs += common_main/linux/hif_sdio.o
+-$(MODULE_NAME)-objs += common_main/linux/stp_dbg_soc.o
+-$(MODULE_NAME)-objs += common_main/linux/stp_dbg_combo.o
+-$(MODULE_NAME)-objs += common_main/linux/osal.o
+-$(MODULE_NAME)-objs += common_main/linux/wmt_dev.o
+-$(MODULE_NAME)-objs += common_main/linux/stp_sdio.o
+-$(MODULE_NAME)-objs += common_main/linux/bgw_desense.o
+-$(MODULE_NAME)-objs += common_main/linux/wmt_idc.o
+-$(MODULE_NAME)-objs += common_main/linux/stp_uart.o
+-$(MODULE_NAME)-objs += common_main/linux/wmt_dbg.o
+-$(MODULE_NAME)-objs += common_main/linux/stp_dbg.o
+-$(MODULE_NAME)-objs += common_main/linux/wmt_user_proc.o
+-
+-$(MODULE_NAME)-objs += common_main/linux/wmt_proc_dbg.o
+-$(MODULE_NAME)-objs += common_main/linux/wmt_alarm.o
+-
+-ifneq ($(CONFIG_MTK_CONNSYS_DEDICATED_LOG_PATH),)
+-$(MODULE_NAME)-objs += common_main/linux/fw_log_wmt.o
+-endif
+-
+-ifeq ($(CONFIG_MTK_BTIF),$(filter $(CONFIG_MTK_BTIF),y m))
+-$(MODULE_NAME)-objs += common_main/linux/stp_btif.o
+-endif
+-
+-$(MODULE_NAME)-objs += debug_utility/ring.o
+-$(MODULE_NAME)-objs += debug_utility/ring_emi.o
+-$(MODULE_NAME)-objs += debug_utility/connsys_debug_utility.o
+-###############################################################################
+-# test
+-###############################################################################
+-ifeq ($(TARGET_BUILD_VARIANT),eng)
+-ccflags-y += -I$(KO_CODE_PATH)/test/include
+-endif
+-
+-endif
++obj-m += wmt_drv.o
++
++wmt_drv-objs += connadp_stub.o
++
++wmt_drv-objs += common_detect/wmt_detect_pwr.o
++wmt_drv-objs += common_detect/wmt_detect.o
++wmt_drv-objs += common_detect/sdio_detect.o
++wmt_drv-objs += common_detect/mtk_wcn_stub_alps.o
++wmt_drv-objs += common_detect/wmt_gpio.o
++wmt_drv-objs += common_detect/drv_init/fm_drv_init.o
++wmt_drv-objs += common_detect/drv_init/conn_drv_init.o
++wmt_drv-objs += common_detect/drv_init/bluetooth_drv_init.o
++wmt_drv-objs += common_detect/drv_init/wlan_drv_init.o
++wmt_drv-objs += common_detect/drv_init/common_drv_init.o
++wmt_drv-objs += common_detect/drv_init/gps_drv_init.o
++
++wmt_drv-objs += common_main/platform/mt6835.o
++wmt_drv-objs += common_main/platform/mt6835_dbg.o
++wmt_drv-objs += common_main/platform/mt6835_pos_gen.o
++wmt_drv-objs += common_main/platform/wmt_plat_alps.o
++wmt_drv-objs += common_main/platform/mtk_wcn_consys_hw.o
++wmt_drv-objs += common_main/platform/mtk_wcn_dump_util.o
++wmt_drv-objs += common_main/platform/mtk_wcn_cmb_hw.o
++
++wmt_drv-objs += common_main/core/wmt_ic_6628.o
++wmt_drv-objs += common_main/core/wmt_conf.o
++wmt_drv-objs += common_main/core/stp_core.o
++wmt_drv-objs += common_main/core/wmt_ctrl.o
++wmt_drv-objs += common_main/core/wmt_func.o
++wmt_drv-objs += common_main/core/wmt_core.o
++wmt_drv-objs += common_main/core/psm_core.o
++wmt_drv-objs += common_main/core/wmt_ic_soc.o
++wmt_drv-objs += common_main/core/wmt_lib.o
++wmt_drv-objs += common_main/core/wmt_ic_6620.o
++wmt_drv-objs += common_main/core/stp_exp.o
++wmt_drv-objs += common_main/core/wmt_ic_6632.o
++wmt_drv-objs += common_main/core/wmt_exp.o
++wmt_drv-objs += common_main/core/btm_core.o
++wmt_drv-objs += common_main/core/wmt_ic_6630.o
++
++wmt_drv-objs += common_main/linux/hif_sdio.o
++wmt_drv-objs += common_main/linux/stp_dbg_soc.o
++wmt_drv-objs += common_main/linux/stp_dbg_combo.o
++wmt_drv-objs += common_main/linux/osal.o
++wmt_drv-objs += common_main/linux/wmt_dev.o
++wmt_drv-objs += common_main/linux/stp_sdio.o
++wmt_drv-objs += common_main/linux/bgw_desense.o
++wmt_drv-objs += common_main/linux/wmt_idc.o
++wmt_drv-objs += common_main/linux/stp_uart.o
++wmt_drv-objs += common_main/linux/wmt_dbg.o
++wmt_drv-objs += common_main/linux/stp_dbg.o
++wmt_drv-objs += common_main/linux/wmt_user_proc.o
++wmt_drv-objs += common_main/linux/wmt_proc_dbg.o
++wmt_drv-objs += common_main/linux/wmt_alarm.o
++wmt_drv-objs += common_main/linux/stp_btif.o
++
++wmt_drv-objs += debug_utility/ring.o
++wmt_drv-objs += debug_utility/ring_emi.o
++wmt_drv-objs += debug_utility/connsys_debug_utility.o
+diff --git a/wmt/Kbuild.vendor b/wmt/Kbuild.vendor
+new file mode 100644
+index 0000000..ffeaefd
+--- /dev/null
++++ b/wmt/Kbuild.vendor
+@@ -0,0 +1,296 @@
++ccflags-y :=
++ifeq ($(MTK_PLATFORM),)
++ifneq ($(MTK_PLATFORM_WMT),)
++MTK_PLATFORM := $(shell echo $(MTK_PLATFORM_WMT) | tr A-Z a-z)
++endif
++endif
++
++ifeq ($(MTK_PLATFORM),)
++ifneq ($(CONFIG_MTK_PLATFORM),)
++MTK_PLATFORM := $(subst $(quote),,$(CONFIG_MTK_PLATFORM))
++endif
++endif
++
++CONNSYS_PLATFORM := $(TARGET_BOARD_PLATFORM_WMT)
++PRIORITY_TABLE_MTK_PLATFORM := mt6735
++
++ifeq ($(CONNSYS_PLATFORM),)
++CONNSYS_PLATFORM := $(MTK_PLATFORM)
++else
++ifneq ($(filter $(PRIORITY_TABLE_MTK_PLATFORM), $(MTK_PLATFORM)),)
++CONNSYS_PLATFORM := $(MTK_PLATFORM)
++endif
++endif
++
++###############################################################################
++# Necessary Check
++
++ifneq ($(CONFIG_MTK_COMBO),)
++
++ifneq ($(KERNEL_OUT),)
++    ccflags-y += -imacros $(KERNEL_OUT)/include/generated/autoconf.h
++endif
++
++ifeq ($(TARGET_BUILD_VARIANT),$(filter $(TARGET_BUILD_VARIANT),userdebug user))
++    #ldflags-y += -s
++endif
++
++# Force build fail on modpost warning
++KBUILD_MODPOST_FAIL_ON_WARNINGS := y
++###############################################################################
++
++#ccflags-y += -D MTK_WCN_REMOVE_KERNEL_MODULE
++ifeq ($(CONFIG_ARM64), y)
++    ccflags-y += -D CONFIG_MTK_WCN_ARM64
++endif
++
++ifeq ($(CONFIG_MTK_CONN_LTE_IDC_SUPPORT),y)
++    ccflags-y += -D WMT_IDC_SUPPORT=1
++else
++    ccflags-y += -D WMT_IDC_SUPPORT=0
++endif
++ccflags-y += -D MTK_WCN_WMT_STP_EXP_SYMBOL_ABSTRACT
++
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/include
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(MTK_PLATFORM)/include
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(MTK_PLATFORM)/include/mach
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/$(MTK_PLATFORM)
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include/clkbuf_v1
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include/clkbuf_v1/$(MTK_PLATFORM)
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/btif/common/inc
++ifeq ($(strip $(MTK_PLATFORM)), mt6735)
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/eccci1
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/eccci1/$(MTK_PLATFORM)
++else
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/eccci
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/eccci/$(MTK_PLATFORM)
++endif
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/eemcs
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/conn_md/include
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/mach/$(MTK_PLATFORM)/include/mach
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/emi/submodule
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/emi/$(MTK_PLATFORM)
++ifeq ($(CONFIG_MTK_PMIC_CHIP_MT6358),y)
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/pmic/include/mt6358
++endif
++ifeq ($(CONFIG_MTK_PMIC_CHIP_MT6359),y)
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/pmic/include/mt6359
++endif
++ifeq ($(CONFIG_MTK_PMIC_CHIP_MT6359P),y)
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/pmic/include/mt6359p
++endif
++ccflags-y += -I$(srctree)/drivers/mmc/core
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/connectivity/common
++ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat
++ccflags-y += -I$(srctree)/drivers/gpu/drm/mediatek/mediatek_v2
++ccflags-y += -I$(srctree)/drivers/clk/mediatek
++###############################################################################
++
++
++ccflags-y += -Werror $(call cc-disable-warning,unused-but-set-variable)
++
++ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6628),y)
++    ccflags-y += -D MT6628
++    ccflags-y += -D MERGE_INTERFACE_SUPPORT
++endif
++ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6630),y)
++    ccflags-y += -D MT6630
++ifneq ($(CONFIG_ARCH_MT2601),y)
++    ccflags-y += -D MERGE_INTERFACE_SUPPORT
++endif
++endif
++
++ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6632),y)
++    ccflags-y += -D MT6632
++    ccflags-y += -D MERGE_INTERFACE_SUPPORT
++endif
++
++#obj-y   +=  common_main/
++#obj-y   +=  common_detect/
++
++ifneq ($(filter MT6631,$(MTK_CONSYS_ADIE)),)
++    ccflags-y += -D CONSYS_PMIC_CTRL_6635=0
++else
++    ccflags-y += -D CONSYS_PMIC_CTRL_6635=1
++endif
++
++###############################################################################
++MODULE_NAME := wmt_drv
++ifeq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
++$(warning $(MODULE_NAME) build-in boot.img)
++obj-y += $(MODULE_NAME).o
++else
++$(warning $(MODULE_NAME) is kernel module)
++obj-m += $(MODULE_NAME).o
++endif
++
++###############################################################################
++# common_detect
++###############################################################################
++ccflags-y += -I$(srctree)/arch/arm/mach-$(MTK_PLATFORM)/$(ARCH_MTK_PROJECT)/dct/dct
++ccflags-y += -DWMT_PLAT_ALPS=1
++
++COMBO_CHIP_SUPPORT := false
++ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6620E3),y)
++    COMBO_CHIP_SUPPORT := true
++endif
++ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6628),y)
++    COMBO_CHIP_SUPPORT := true
++endif
++ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6630),y)
++    COMBO_CHIP_SUPPORT := true
++endif
++ifeq ($(CONFIG_MTK_COMBO_CHIP_MT6632),y)
++    COMBO_CHIP_SUPPORT := true
++endif
++ifeq ($(COMBO_CHIP_SUPPORT), true)
++    ccflags-y += -D MTK_WCN_COMBO_CHIP_SUPPORT
++endif
++
++KO_CODE_PATH := $(if $(filter /%,$(src)),,$(srctree)/)$(src)
++
++ccflags-y += -I$(KO_CODE_PATH)/common_main/linux/include
++ccflags-y += -I$(KO_CODE_PATH)/common_detect/drv_init/inc
++ccflags-y += -I$(KO_CODE_PATH)/common_detect
++ccflags-y += -I$(KO_CODE_PATH)/debug_utility
++
++$(MODULE_NAME)-objs += common_detect/wmt_detect_pwr.o
++$(MODULE_NAME)-objs += common_detect/wmt_detect.o
++$(MODULE_NAME)-objs += common_detect/sdio_detect.o
++$(MODULE_NAME)-objs += common_detect/mtk_wcn_stub_alps.o
++$(MODULE_NAME)-objs += common_detect/wmt_gpio.o
++
++$(MODULE_NAME)-objs += common_detect/drv_init/fm_drv_init.o
++$(MODULE_NAME)-objs += common_detect/drv_init/conn_drv_init.o
++$(MODULE_NAME)-objs += common_detect/drv_init/bluetooth_drv_init.o
++$(MODULE_NAME)-objs += common_detect/drv_init/wlan_drv_init.o
++$(MODULE_NAME)-objs += common_detect/drv_init/common_drv_init.o
++$(MODULE_NAME)-objs += common_detect/drv_init/gps_drv_init.o
++
++
++###############################################################################
++# common_main
++###############################################################################
++ccflags-y += -I$(KO_CODE_PATH)/common_main/linux/include
++ccflags-y += -I$(KO_CODE_PATH)/common_main/linux/pri/include
++ccflags-y += -I$(KO_CODE_PATH)/common_main/platform/include
++ccflags-y += -I$(KO_CODE_PATH)/common_main/core/include
++ccflags-y += -I$(KO_CODE_PATH)/common_main/include
++
++ccflags-y += -D WMT_PLAT_ALPS=1
++ccflags-y += -D WMT_UART_RX_MODE_WORK=0 # 1. work thread 0. tasklet
++ccflags-y += -D WMT_SDIO_MODE=1
++ccflags-y += -D WMT_CREATE_NODE_DYNAMIC=1
++
++ifneq ($(TARGET_BUILD_VARIANT),eng)
++ifeq ($(CONFIG_EXTREME_LOW_RAM), y)
++ccflags-y += -DLOG_STP_DEBUG_DISABLE
++endif
++endif
++
++ifneq ($(TARGET_BUILD_VARIANT), user)
++    ccflags-y += -D WMT_DBG_SUPPORT=1
++else
++    ccflags-y += -D WMT_DBG_SUPPORT=0
++endif
++
++ifeq ($(CONFIG_MTK_DEVAPC),y)
++    ccflags-y += -D WMT_DEVAPC_DBG_SUPPORT=1
++else
++    ccflags-y += -D WMT_DEVAPC_DBG_SUPPORT=0
++endif
++
++ifeq ($(CONFIG_ARCH_MT6580), y)
++ccflags-y += -D CFG_WMT_READ_EFUSE_VCN33
++endif
++
++ifeq ($(findstring evb, $(MTK_PROJECT)), evb)
++ccflags-y += -D CFG_WMT_EVB
++endif
++
++KERNEL_VERSION_SUPPORT_CHIPID_LIST := $(patsubst %Y,%,$(patsubst %N,,$(patsubst %Ny,%Y,$(foreach chipid,$(patsubst mt%.c,%,$(notdir $(wildcard $(KO_CODE_PATH)/common_main/platform/mt[0-9][0-9][0-9][0-9].c))),$(chipid)N$(CONFIG_MTK_COMBO_CHIP_CONSYS_$(chipid))))))
++$(warning KERNEL_VERSION_SUPPORT_CHIPID_LIST=[$(KERNEL_VERSION_SUPPORT_CHIPID_LIST)])
++
++ifeq ($(KERNEL_VERSION_SUPPORT_CHIPID_LIST),)
++ifneq ($(CONNSYS_PLATFORM),)
++ifneq ($(wildcard $(KO_CODE_PATH)/common_main/platform/$(CONNSYS_PLATFORM).c),)
++$(MODULE_NAME)-objs += common_main/platform/$(CONNSYS_PLATFORM).o
++ifneq ($(wildcard $(KO_CODE_PATH)/common_main/platform/$(CONNSYS_PLATFORM)_dbg.c),)
++$(MODULE_NAME)-objs += common_main/platform/$(CONNSYS_PLATFORM)_dbg.o
++endif
++ifneq ($(wildcard $(KO_CODE_PATH)/common_main/platform/$(CONNSYS_PLATFORM)_pos_gen.c),)
++$(MODULE_NAME)-objs += common_main/platform/$(CONNSYS_PLATFORM)_pos_gen.o
++endif
++endif
++endif
++else
++$(MODULE_NAME)-objs += $(patsubst %,common_main/platform/mt%.o,$(KERNEL_VERSION_SUPPORT_CHIPID_LIST))
++SUPPORT_DEBUG_CHIPID_LIST = $(patsubst %.c,common_main/platform/%.o,$(notdir $(wildcard $(patsubst %,$(KO_CODE_PATH)/common_main/platform/mt%_dbg.c,$(KERNEL_VERSION_SUPPORT_CHIPID_LIST)))))
++ifneq ($(SUPPORT_DEBUG_CHIPID_LIST),)
++$(MODULE_NAME)-objs += $(SUPPORT_DEBUG_CHIPID_LIST)
++endif
++SUPPORT_AUTO_GEN_CHIPID_LIST = $(patsubst %.c,common_main/platform/%.o,$(notdir $(wildcard $(patsubst %,$(KO_CODE_PATH)/common_main/platform/mt%_pos_gen.c,$(KERNEL_VERSION_SUPPORT_CHIPID_LIST)))))
++ifneq ($(SUPPORT_AUTO_GEN_CHIPID_LIST),)
++$(MODULE_NAME)-objs += $(SUPPORT_AUTO_GEN_CHIPID_LIST)
++endif
++endif
++
++#$(MODULE_NAME)-objs += common_main/platform/wmt_plat_stub.o
++$(MODULE_NAME)-objs += common_main/platform/wmt_plat_alps.o
++$(MODULE_NAME)-objs += common_main/platform/mtk_wcn_consys_hw.o
++$(MODULE_NAME)-objs += common_main/platform/mtk_wcn_dump_util.o
++$(MODULE_NAME)-objs += common_main/platform/mtk_wcn_cmb_hw.o
++
++$(MODULE_NAME)-objs += common_main/core/wmt_ic_6628.o
++$(MODULE_NAME)-objs += common_main/core/wmt_conf.o
++$(MODULE_NAME)-objs += common_main/core/stp_core.o
++$(MODULE_NAME)-objs += common_main/core/wmt_ctrl.o
++$(MODULE_NAME)-objs += common_main/core/wmt_func.o
++$(MODULE_NAME)-objs += common_main/core/wmt_core.o
++$(MODULE_NAME)-objs += common_main/core/psm_core.o
++$(MODULE_NAME)-objs += common_main/core/wmt_ic_soc.o
++$(MODULE_NAME)-objs += common_main/core/wmt_lib.o
++$(MODULE_NAME)-objs += common_main/core/wmt_ic_6620.o
++$(MODULE_NAME)-objs += common_main/core/stp_exp.o
++$(MODULE_NAME)-objs += common_main/core/wmt_ic_6632.o
++$(MODULE_NAME)-objs += common_main/core/wmt_exp.o
++$(MODULE_NAME)-objs += common_main/core/btm_core.o
++$(MODULE_NAME)-objs += common_main/core/wmt_ic_6630.o
++
++$(MODULE_NAME)-objs += common_main/linux/hif_sdio.o
++$(MODULE_NAME)-objs += common_main/linux/stp_dbg_soc.o
++$(MODULE_NAME)-objs += common_main/linux/stp_dbg_combo.o
++$(MODULE_NAME)-objs += common_main/linux/osal.o
++$(MODULE_NAME)-objs += common_main/linux/wmt_dev.o
++$(MODULE_NAME)-objs += common_main/linux/stp_sdio.o
++$(MODULE_NAME)-objs += common_main/linux/bgw_desense.o
++$(MODULE_NAME)-objs += common_main/linux/wmt_idc.o
++$(MODULE_NAME)-objs += common_main/linux/stp_uart.o
++$(MODULE_NAME)-objs += common_main/linux/wmt_dbg.o
++$(MODULE_NAME)-objs += common_main/linux/stp_dbg.o
++$(MODULE_NAME)-objs += common_main/linux/wmt_user_proc.o
++
++$(MODULE_NAME)-objs += common_main/linux/wmt_proc_dbg.o
++$(MODULE_NAME)-objs += common_main/linux/wmt_alarm.o
++
++ifneq ($(CONFIG_MTK_CONNSYS_DEDICATED_LOG_PATH),)
++$(MODULE_NAME)-objs += common_main/linux/fw_log_wmt.o
++endif
++
++ifeq ($(CONFIG_MTK_BTIF),$(filter $(CONFIG_MTK_BTIF),y m))
++$(MODULE_NAME)-objs += common_main/linux/stp_btif.o
++endif
++
++$(MODULE_NAME)-objs += debug_utility/ring.o
++$(MODULE_NAME)-objs += debug_utility/ring_emi.o
++$(MODULE_NAME)-objs += debug_utility/connsys_debug_utility.o
++###############################################################################
++# test
++###############################################################################
++ifeq ($(TARGET_BUILD_VARIANT),eng)
++ccflags-y += -I$(KO_CODE_PATH)/test/include
++endif
++
++endif
+diff --git a/wmt/common_detect/wmt_detect.c b/wmt/common_detect/wmt_detect.c
+index 7a17aa0..17337a1 100644
+--- a/wmt/common_detect/wmt_detect.c
++++ b/wmt/common_detect/wmt_detect.c
+@@ -330,7 +330,7 @@ static int wmt_detect_driver_init(void)
+ 		goto err1;
+ 	}
+ 
+-	pDetectClass = class_create(THIS_MODULE, WMT_DETECT_DEVICE_NAME);
++	pDetectClass = class_create(WMT_DETECT_DEVICE_NAME);
+ 	if (IS_ERR(pDetectClass)) {
+ 		WMT_DETECT_PR_ERR("class create fail, error code(%ld)\n", PTR_ERR(pDetectClass));
+ 		goto err1;
+diff --git a/wmt/common_main/include/connsys_smc_connv1.h b/wmt/common_main/include/connsys_smc_connv1.h
+index a11209d..fb39435 100644
+--- a/wmt/common_main/include/connsys_smc_connv1.h
++++ b/wmt/common_main/include/connsys_smc_connv1.h
+@@ -8,6 +8,11 @@
+ 
+ #include <linux/soc/mediatek/mtk_sip_svc.h>
+ 
++/* MediaTek SiP service call into the secure-world CONNSYS handler. */
++#ifndef MTK_SIP_KERNEL_CONNSYS_CONTROL
++#define MTK_SIP_KERNEL_CONNSYS_CONTROL MTK_SIP_SMC_CMD(0x534)
++#endif
++
+ #define CONNSYS_SMC_CALL_VOID(OPID, x2, x3, x4, x5, x6, x7) \
+ struct arm_smccc_res res; \
+ arm_smccc_smc(MTK_SIP_KERNEL_CONNSYS_CONTROL, OPID, \
+diff --git a/wmt/common_main/linux/fw_log_wmt.c b/wmt/common_main/linux/fw_log_wmt.c
+index bf495f8..c54c43d 100644
+--- a/wmt/common_main/linux/fw_log_wmt.c
++++ b/wmt/common_main/linux/fw_log_wmt.c
+@@ -136,7 +136,7 @@ int fw_log_wmt_init(void)
+ 		goto error;
+ 	}
+ 
+-	fw_log_wmt_class = class_create(THIS_MODULE, DRIVER_NAME);
++	fw_log_wmt_class = class_create(DRIVER_NAME);
+ 	if (IS_ERR(fw_log_wmt_class)) {
+ 		pr_err("class_create fail\n");
+ 		goto error;
+diff --git a/wmt/common_main/linux/stp_uart.c b/wmt/common_main/linux/stp_uart.c
+index 1a7650c..94b0bfb 100644
+--- a/wmt/common_main/linux/stp_uart.c
++++ b/wmt/common_main/linux/stp_uart.c
+@@ -345,12 +345,8 @@ static VOID stp_uart_rx_handling(ULONG func_data)
+ static VOID stp_uart_tty_receive(
+ 	struct tty_struct *tty,
+ 	const unsigned char *data,
+-#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 15, 0))
+-	PINT8 flags,
+-#else
+-	const char *flags,
+-#endif
+-	INT32 count)
++	const u8 *flags,
++	size_t count)
+ {
+ 	UINT32 fifo_avail_len = LDISC_RX_FIFO_SIZE - kfifo_len(g_stp_uart_rx_fifo);
+ 	UINT32 how_much_put = 0;
+@@ -501,12 +497,8 @@ static VOID stp_uart_rx_worker(struct work_struct *work)
+ static VOID stp_uart_tty_receive(
+ 	struct tty_struct *tty,
+ 	const unsigned char *data,
+-#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 15, 0))
+-	PINT8 flags,
+-#else
+-	const char *flags,
+-#endif
+-	INT32 count)
++	const u8 *flags,
++	size_t count)
+ {
+ 	UINT32 written;
+ 
+@@ -539,12 +531,8 @@ static VOID stp_uart_tty_receive(
+ static VOID stp_uart_tty_receive(
+ 	struct tty_struct *tty,
+ 	const unsigned char *data,
+-#if (LINUX_VERSION_CODE < KERNEL_VERSION(5, 15, 0))
+-	PINT8 flags,
+-#else
+-	const char *flags,
+-#endif
+-	INT32 count)
++	const u8 *flags,
++	size_t count)
+ {
+ 
+ #if 0
+@@ -597,7 +585,7 @@ static VOID stp_uart_tty_receive(
+  *
+  * Return Value:    Command dependent
+  */
+-static INT32 stp_uart_tty_ioctl(struct tty_struct *tty, struct file *file, UINT32 cmd, ULONG arg)
++static INT32 stp_uart_tty_ioctl(struct tty_struct *tty, UINT32 cmd, ULONG arg)
+ {
+ 	INT32 err = 0;
+ 
+@@ -610,7 +598,7 @@ static INT32 stp_uart_tty_ioctl(struct tty_struct *tty, struct file *file, UINT3
+ 		break;
+ 	default:
+ 		UART_PR_DBG("<!!> n_tty_ioctl_helper <!!>\n");
+-		err = n_tty_ioctl_helper(tty, file, cmd, arg);
++		err = n_tty_ioctl_helper(tty, cmd, arg);
+ 		break;
+ 	};
+ 
+diff --git a/wmt/common_main/linux/wmt_alarm.c b/wmt/common_main/linux/wmt_alarm.c
+index 1ad1c26..7167b29 100644
+--- a/wmt/common_main/linux/wmt_alarm.c
++++ b/wmt/common_main/linux/wmt_alarm.c
+@@ -64,7 +64,7 @@ static void wmt_alarm_dmp_info_handler(struct work_struct *work)
+ 	}
+ }
+ 
+-static enum alarmtimer_restart alarm_timer_handler(struct alarm *alarm,
++static void alarm_timer_handler(struct alarm *alarm,
+ 	ktime_t now)
+ {
+ 	ktime_t kt;
+@@ -77,7 +77,7 @@ static enum alarmtimer_restart alarm_timer_handler(struct alarm *alarm,
+ 
+ 	spin_unlock_irqrestore(&g_wmt_alarm.alarm_lock, g_wmt_alarm.flags);
+ 
+-	return ALARMTIMER_NORESTART;
++	return;
+ }
+ 
+ static int _wmt_alarm_start_timer_nolock(unsigned int sec)
+diff --git a/wmt/common_main/linux/wmt_dev.c b/wmt/common_main/linux/wmt_dev.c
+index b65229a..ed2ccbc 100644
+--- a/wmt/common_main/linux/wmt_dev.c
++++ b/wmt/common_main/linux/wmt_dev.c
+@@ -1555,7 +1555,7 @@ static INT32 WMT_mmap(struct file *pFile, struct vm_area_struct *pVma)
+ 	unsigned long bufId = pVma->vm_pgoff;
+ 	P_CONSYS_EMI_ADDR_INFO emiInfo = mtk_wcn_consys_soc_get_emi_phy_add();
+ 
+-	pVma->vm_flags &= ~(VM_WRITE | VM_MAYWRITE);
++	vm_flags_clear(pVma, VM_WRITE | VM_MAYWRITE);
+ 	WMT_INFO_FUNC("WMT_mmap start:%lu end:%lu size: %lu buffer id=%lu\n",
+ 		pVma->vm_start, pVma->vm_end,
+ 		pVma->vm_end - pVma->vm_start, bufId);
+@@ -1664,7 +1664,7 @@ static INT32 WMT_init(VOID)
+ 	WMT_INFO_FUNC("driver(major %d) installed\n", gWmtMajor);
+ 
+ #if WMT_CREATE_NODE_DYNAMIC
+-	wmt_class = class_create(THIS_MODULE, "stpwmt");
++	wmt_class = class_create("stpwmt");
+ 	if (IS_ERR(wmt_class))
+ 		goto error;
+ 	wmt_dev = device_create(wmt_class, NULL, devID, NULL, "stpwmt");
+diff --git a/wmt/common_main/platform/mt6835.c b/wmt/common_main/platform/mt6835.c
+index da22676..696015c 100644
+--- a/wmt/common_main/platform/mt6835.c
++++ b/wmt/common_main/platform/mt6835.c
+@@ -65,8 +65,7 @@
+ #endif
+ 
+ #include <linux/pm_runtime.h>
+-#include <clk-fmeter.h>
+-#include <clk-mt6835-fmeter.h>
++/* The vendor frequency meter driver (clk-fmeter) is not on mainline. */
+ 
+ /*******************************************************************************
+ *                              C O N S T A N T S
+@@ -3053,7 +3052,7 @@ exit:
+ #define CLK_FREQ_BUFFER_SIZE 512
+ static VOID dump_all_clk_freq(VOID)
+ {
+-#if WMT_DBG_SUPPORT
++#if 0 /* needs the vendor clk-fmeter driver */
+ 	int i;
+ 	char temp[32];
+ 	char *buffer;
+diff --git a/wmt/common_main/platform/mtk_wcn_consys_hw.c b/wmt/common_main/platform/mtk_wcn_consys_hw.c
+index eb965a7..bb9c830 100644
+--- a/wmt/common_main/platform/mtk_wcn_consys_hw.c
++++ b/wmt/common_main/platform/mtk_wcn_consys_hw.c
+@@ -73,7 +73,7 @@
+ ********************************************************************************
+ */
+ static INT32 mtk_wmt_probe(struct platform_device *pdev);
+-static INT32 mtk_wmt_remove(struct platform_device *pdev);
++static void mtk_wmt_remove(struct platform_device *pdev);
+ static int mtk_wmt_suspend(void);
+ static int mtk_wmt_resume(void);
+ 
+@@ -175,8 +175,12 @@ struct regmap *g_regmap;
+ #endif
+ 
+ static int wmt_thermal_get_temp_cb(void *data, int *temp);
+-static const struct thermal_zone_of_device_ops tz_wmt_thermal_ops = {
+-	.get_temp = wmt_thermal_get_temp_cb,
++static int wmt_thermal_zone_get_temp(struct thermal_zone_device *tz, int *temp)
++{
++	return wmt_thermal_get_temp_cb(thermal_zone_device_priv(tz), temp);
++}
++static const struct thermal_zone_device_ops tz_wmt_thermal_ops = {
++	.get_temp = wmt_thermal_zone_get_temp,
+ };
+ 
+ /*******************************************************************************
+@@ -347,7 +351,7 @@ static INT32 wmt_thermal_register(struct platform_device *pdev)
+ 	int ret;
+ 
+ 	/* register thermal zone */
+-	tz = devm_thermal_zone_of_sensor_register(
++	tz = devm_thermal_of_zone_register(
+ 		&pdev->dev, 0, NULL, &tz_wmt_thermal_ops);
+ 
+ 	if (IS_ERR(tz)) {
+@@ -479,7 +483,7 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
+ 	return 0;
+ }
+ 
+-static INT32 mtk_wmt_remove(struct platform_device *pdev)
++static void mtk_wmt_remove(struct platform_device *pdev)
+ {
+ 	if (wmt_consys_ic_ops->consys_ic_need_store_pdev) {
+ 		if (wmt_consys_ic_ops->consys_ic_need_store_pdev() == MTK_WCN_BOOL_TRUE)
+@@ -500,7 +504,7 @@ static INT32 mtk_wmt_remove(struct platform_device *pdev)
+ 	osal_sleepable_lock_deinit(&g_adie_chipid_lock);
+ 
+ 	atomic_set(&g_probe_called, 0);
+-	return 0;
++	return;
+ }
+ 
+ static int mtk_wmt_suspend(void)
+diff --git a/wmt/connadp_stub.c b/wmt/connadp_stub.c
+new file mode 100644
+index 0000000..62b51fb
+--- /dev/null
++++ b/wmt/connadp_stub.c
+@@ -0,0 +1,76 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Minimal stand-in for MediaTek's "connadp" adapter module, which on Android
++ * kernels bridges the connectivity drivers to platform services (SDIO combo
++ * chips, scheduler debug, clock buffers). On MT6835 the CONNSYS is on-die and
++ * reached through BTIF and AXI, so only the bridge registration and the debug
++ * helpers are needed; the SDIO hooks are inert.
++ */
++#include <linux/export.h>
++#include <linux/printk.h>
++#include <linux/sched/debug.h>
++#include <linux/sched/signal.h>
++#include "wmt_build_in_adapter.h"
++#include "connectivity_build_in_adapter.h"
++#include "conn_dbg.h"
++
++static struct wmt_platform_bridge bridge;
++
++void wmt_export_platform_bridge_register(struct wmt_platform_bridge *cb)
++{
++	if (cb)
++		bridge = *cb;
++}
++
++void wmt_export_platform_bridge_unregister(void)
++{
++	memset(&bridge, 0, sizeof(bridge));
++}
++
++unsigned int wifi_irq = 0xffffffff;
++pm_callback_t mtk_wcn_cmb_sdio_pm_cb;
++void *mtk_wcn_cmb_sdio_pm_data;
++
++void wmt_export_mtk_wcn_cmb_sdio_disable_eirq(void)
++{
++}
++
++int wmt_export_mtk_wcn_sdio_irq_flag_set(int flag)
++{
++	return 0;
++}
++
++int conn_dbg_add_log(enum conn_dbg_log_type type, const char *buf)
++{
++	return 0;
++}
++EXPORT_SYMBOL(conn_dbg_add_log);
++
++void connectivity_export_show_stack(struct task_struct *tsk, unsigned long *sp)
++{
++	sched_show_task(tsk);
++}
++EXPORT_SYMBOL(connectivity_export_show_stack);
++
++/*
++ * Raw SDIO CMD52 access for the external-combo-chip path (hif_sdio), which
++ * MT6835 never uses; mmc_io_rw_direct() is internal to the MMC core.
++ */
++int connectivity_export_mmc_io_rw_direct(struct mmc_card *card, int write,
++					 unsigned int fn, unsigned int addr,
++					 u8 in, u8 *out)
++{
++	return -ENODEV;
++}
++
++void connectivity_export_dump_thread_state(const char *name)
++{
++	struct task_struct *p;
++
++	rcu_read_lock();
++	for_each_process(p) {
++		if (!strcmp(p->comm, name))
++			sched_show_task(p);
++	}
++	rcu_read_unlock();
++}
+diff --git a/wmt/debug_utility/connsys_debug_utility.c b/wmt/debug_utility/connsys_debug_utility.c
+index b0039f3..46ff7bf 100644
+--- a/wmt/debug_utility/connsys_debug_utility.c
++++ b/wmt/debug_utility/connsys_debug_utility.c
+@@ -132,7 +132,7 @@ static void connlog_emi_status_dump(void);
+ 
+ /* connlog when suspend */
+ static int connlog_alarm_init(void);
+-static enum alarmtimer_restart alarm_timer_handler(struct alarm *alarm, ktime_t);
++static void alarm_timer_handler(struct alarm *alarm, ktime_t);
+ static inline bool connlog_is_alarm_enable(void);
+ static int connlog_set_alarm_timer(void);
+ static int connlog_cancel_alarm_timer(void);
+@@ -680,7 +680,7 @@ EXPORT_SYMBOL(connsys_log_blank_state_changed);
+ * RETURNS
+ *  void
+ *****************************************************************************/
+-static enum alarmtimer_restart alarm_timer_handler(struct alarm *alarm,
++static void alarm_timer_handler(struct alarm *alarm,
+ 	ktime_t now)
+ {
+ 	ktime_t kt;
+@@ -700,7 +700,7 @@ static enum alarmtimer_restart alarm_timer_handler(struct alarm *alarm,
+ 	alarm_start_relative(&gDev.log_alarm.alarm_timer, kt);
+ 	spin_unlock_irqrestore(&gDev.log_alarm.alarm_lock, gDev.log_alarm.flags);
+ 
+-	return ALARMTIMER_NORESTART;
++	return;
+ }
+ 
+ /*****************************************************************************
+-- 
+2.56.1
+

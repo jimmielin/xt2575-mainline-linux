@@ -168,6 +168,8 @@ Series from others included from the LKML into this work:
 
 ## License
 
-The kernel patches are under the licenses of the files they touch (each
-file's SPDX line). Everything else here is GPL-2.0-or-later unless a file
-says otherwise. See [COPYING](COPYING).
+The kernel and CONNSYS patches are under the licenses of the files they
+touch (each file's SPDX line). The ALSA UCM configuration in `ucm2/` is
+BSD-3-Clause, like alsa-ucm-conf ([`ucm2/LICENSE`](ucm2/LICENSE)).
+Everything else here is GPL-2.0-or-later unless a file says otherwise. See
+[COPYING](COPYING).

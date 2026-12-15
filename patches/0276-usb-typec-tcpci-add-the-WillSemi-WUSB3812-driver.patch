@@ -1,0 +1,328 @@
+From 5c4aac0ac1eabbb541b7359da32d3abcb5ff478b Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:17 -0500
+Subject: [PATCH 276/291] usb: typec: tcpci: add the WillSemi WUSB3812 driver
+
+The WUSB3812 implements the TCPCI registers (it reports interface
+revision 2.0) with vendor-defined registers from 0x80. The glue:
+
+- checks the vendor and product IDs (0x34d0, 0x0401) and resets the
+  chip through vendor register 0x92 bit 0, as the vendor's driver does;
+- writes the vendor's settings for registers 0xa1-0xa4, 0x93 and 0xb0
+  after each reset, and FAULT_CTRL 0x80 on device ID 0x0111, both with
+  the vendor driver's values;
+- keeps both CC pins terminated once attached, since CC_STATUS reads
+  open with only one pin terminated;
+- switches VBUS through an external supply. The chip has no VBUS
+  control (STANDARD_OUTPUT_CAPABILITIES reads 0, and the vendor's driver
+  never sends the source VBUS commands), so the TCPCI VBUS commands are
+  skipped.
+---
+ drivers/usb/typec/tcpm/Kconfig          |  10 +
+ drivers/usb/typec/tcpm/Makefile         |   1 +
+ drivers/usb/typec/tcpm/tcpci_wusb3812.c | 260 ++++++++++++++++++++++++
+ 3 files changed, 271 insertions(+)
+ create mode 100644 drivers/usb/typec/tcpm/tcpci_wusb3812.c
+
+diff --git a/drivers/usb/typec/tcpm/Kconfig b/drivers/usb/typec/tcpm/Kconfig
+index 00baa7503d45..f9daf21aacd7 100644
+--- a/drivers/usb/typec/tcpm/Kconfig
++++ b/drivers/usb/typec/tcpm/Kconfig
+@@ -27,6 +27,16 @@ config TYPEC_RT1711H
+ 	  Type-C Port Controller Manager to provide USB PD and USB
+ 	  Type-C functionalities.
+ 
++config TYPEC_TCPCI_WUSB3812
++	tristate "WillSemi WUSB3812 Type-C port controller driver"
++	help
++	  WillSemi WUSB3812 Type-C port controller driver that works with
++	  Type-C Port Controller Manager to provide USB PD and USB Type-C
++	  functionalities.
++
++	  To compile this driver as a module, choose M here: the module will be
++	  called tcpci_wusb3812.
++
+ config TYPEC_MT6360
+ 	tristate "Mediatek MT6360 Type-C driver"
+ 	depends on MFD_MT6360
+diff --git a/drivers/usb/typec/tcpm/Makefile b/drivers/usb/typec/tcpm/Makefile
+index 7a8cad0c0bdb..32e787d6b3c5 100644
+--- a/drivers/usb/typec/tcpm/Makefile
++++ b/drivers/usb/typec/tcpm/Makefile
+@@ -7,6 +7,7 @@ obj-$(CONFIG_TYPEC_TCPCI)		+= tcpci.o
+ obj-$(CONFIG_TYPEC_RT1711H)		+= tcpci_rt1711h.o
+ obj-$(CONFIG_TYPEC_MT6360)		+= tcpci_mt6360.o
+ obj-$(CONFIG_TYPEC_TCPCI_MT6370)	+= tcpci_mt6370.o
++obj-$(CONFIG_TYPEC_TCPCI_WUSB3812)	+= tcpci_wusb3812.o
+ obj-$(CONFIG_TYPEC_TCPCI_MAXIM)		+= tcpci_maxim.o
+ tcpci_maxim-y				+= tcpci_maxim_core.o maxim_contaminant.o
+ obj-$(CONFIG_TYPEC_QCOM_PMIC)		+= qcom/
+diff --git a/drivers/usb/typec/tcpm/tcpci_wusb3812.c b/drivers/usb/typec/tcpm/tcpci_wusb3812.c
+new file mode 100644
+index 000000000000..5544f963ae34
+--- /dev/null
++++ b/drivers/usb/typec/tcpm/tcpci_wusb3812.c
+@@ -0,0 +1,260 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * WillSemi WUSB3812 USB Type-C Port Controller Interface driver
++ *
++ * The WUSB3812 is a TCPCI port controller with USB Power Delivery. It
++ * does not switch VBUS itself: when the port is a source, VBUS comes from
++ * an external supply, usually a charger's boost converter.
++ */
++
++#include <linux/bits.h>
++#include <linux/delay.h>
++#include <linux/i2c.h>
++#include <linux/interrupt.h>
++#include <linux/kernel.h>
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/regmap.h>
++#include <linux/regulator/consumer.h>
++#include <linux/usb/tcpci.h>
++#include <linux/usb/tcpm.h>
++
++#define WUSB3812_VID			0x34d0
++#define WUSB3812_PID			0x0401
++#define WUSB3812_DID_A			0x0111
++
++#define WUSB3812_REG_RESET		0x92
++#define WUSB3812_RESET_ALL		BIT(0)
++
++struct wusb3812_chip {
++	struct device *dev;
++	struct regulator *vbus;
++	struct tcpci *tcpci;
++	struct tcpci_data data;
++	bool vbus_on;
++	u16 did;
++};
++
++static const struct regmap_config wusb3812_regmap_config = {
++	.reg_bits = 8,
++	.val_bits = 8,
++
++	.max_register = 0xff, /* 0x80 .. 0xff are vendor defined */
++};
++
++/*
++ * Vendor-defined registers, written after every reset with the values the
++ * vendor's driver uses. Its register table names them TTCPC_FILTER (0xa1),
++ * DRP_TOGGLE_CYCLE (0xa2), DRP_DUTY_CTRL (0xa3, 0xa4) and BMCIO_RXDZSEL
++ * (0x93); 0xb0 is unnamed.
++ */
++static const struct reg_sequence wusb3812_init_seq[] = {
++	{ 0xa1, 0x0a },
++	{ 0xa2, 0x04 },
++	{ 0xa3, 0x34 },
++	{ 0xa4, 0x01 },
++	{ 0x93, 0x99 },
++	{ 0xb0, 0xb0 },
++};
++
++static struct wusb3812_chip *tdata_to_wusb3812(struct tcpci_data *tdata)
++{
++	return container_of(tdata, struct wusb3812_chip, data);
++}
++
++static int wusb3812_reset(struct wusb3812_chip *chip)
++{
++	int ret;
++
++	ret = regmap_write(chip->data.regmap, WUSB3812_REG_RESET,
++			   WUSB3812_RESET_ALL);
++	if (ret)
++		return ret;
++
++	usleep_range(2000, 3000);
++
++	return 0;
++}
++
++static int wusb3812_init(struct tcpci *tcpci, struct tcpci_data *tdata)
++{
++	struct wusb3812_chip *chip = tdata_to_wusb3812(tdata);
++	int ret;
++
++	ret = regmap_multi_reg_write(tdata->regmap, wusb3812_init_seq,
++				     ARRAY_SIZE(wusb3812_init_seq));
++	if (ret)
++		return ret;
++
++	/* As the vendor's driver does for this revision */
++	if (chip->did == WUSB3812_DID_A)
++		return regmap_write(tdata->regmap, TCPC_FAULT_CTRL, 0x80);
++
++	return 0;
++}
++
++static int wusb3812_set_vbus(struct tcpci *tcpci, struct tcpci_data *tdata,
++			     bool source, bool sink)
++{
++	struct wusb3812_chip *chip = tdata_to_wusb3812(tdata);
++	int ret;
++
++	if (source != chip->vbus_on) {
++		ret = source ? regulator_enable(chip->vbus) :
++			       regulator_disable(chip->vbus);
++		if (ret)
++			return ret;
++
++		chip->vbus_on = source;
++	}
++
++	/* VBUS is switched outside the port controller: skip its commands */
++	return 1;
++}
++
++static irqreturn_t wusb3812_irq(int irq, void *dev_id)
++{
++	struct wusb3812_chip *chip = dev_id;
++
++	return tcpci_irq(chip->tcpci);
++}
++
++static int wusb3812_check_id(struct wusb3812_chip *chip)
++{
++	__le16 vid, pid, did;
++	int ret;
++
++	ret = regmap_raw_read(chip->data.regmap, TCPC_VENDOR_ID, &vid,
++			      sizeof(vid));
++	if (ret)
++		return ret;
++
++	ret = regmap_raw_read(chip->data.regmap, TCPC_PRODUCT_ID, &pid,
++			      sizeof(pid));
++	if (ret)
++		return ret;
++
++	if (le16_to_cpu(vid) != WUSB3812_VID ||
++	    le16_to_cpu(pid) != WUSB3812_PID)
++		return dev_err_probe(chip->dev, -ENODEV,
++				     "Unknown vendor/product ID %04x:%04x\n",
++				     le16_to_cpu(vid), le16_to_cpu(pid));
++
++	ret = regmap_raw_read(chip->data.regmap, TCPC_BCD_DEV, &did,
++			      sizeof(did));
++	if (ret)
++		return ret;
++
++	chip->did = le16_to_cpu(did);
++
++	return 0;
++}
++
++static void wusb3812_unregister_tcpci_port(void *data)
++{
++	struct wusb3812_chip *chip = data;
++
++	tcpci_unregister_port(chip->tcpci);
++
++	if (chip->vbus_on)
++		regulator_disable(chip->vbus);
++}
++
++static int wusb3812_probe(struct i2c_client *client)
++{
++	const u16 alert_mask = TCPC_ALERT_TX_SUCCESS | TCPC_ALERT_TX_DISCARDED |
++			       TCPC_ALERT_TX_FAILED | TCPC_ALERT_RX_HARD_RST |
++			       TCPC_ALERT_RX_STATUS | TCPC_ALERT_POWER_STATUS |
++			       TCPC_ALERT_CC_STATUS | TCPC_ALERT_RX_BUF_OVF |
++			       TCPC_ALERT_FAULT;
++	struct device *dev = &client->dev;
++	struct wusb3812_chip *chip;
++	__le16 val;
++	int ret;
++
++	chip = devm_kzalloc(dev, sizeof(*chip), GFP_KERNEL);
++	if (!chip)
++		return -ENOMEM;
++
++	chip->dev = dev;
++
++	chip->data.regmap = devm_regmap_init_i2c(client,
++						 &wusb3812_regmap_config);
++	if (IS_ERR(chip->data.regmap))
++		return PTR_ERR(chip->data.regmap);
++
++	ret = wusb3812_check_id(chip);
++	if (ret)
++		return ret;
++
++	ret = wusb3812_reset(chip);
++	if (ret)
++		return ret;
++
++	/* Disable chip interrupts before requesting irq */
++	val = cpu_to_le16(0);
++	ret = regmap_raw_write(chip->data.regmap, TCPC_ALERT_MASK, &val,
++			       sizeof(val));
++	if (ret)
++		return ret;
++
++	chip->vbus = devm_regulator_get(dev, "vbus");
++	if (IS_ERR(chip->vbus))
++		return dev_err_probe(dev, PTR_ERR(chip->vbus),
++				     "Failed to get the VBUS supply\n");
++
++	/* CC_STATUS reads open with only one CC pin terminated */
++	chip->data.keep_both_cc_terminated = 1;
++	chip->data.init = wusb3812_init;
++	chip->data.set_vbus = wusb3812_set_vbus;
++
++	chip->tcpci = tcpci_register_port(dev, &chip->data);
++	if (IS_ERR(chip->tcpci))
++		return dev_err_probe(dev, PTR_ERR(chip->tcpci),
++				     "Failed to register the TCPCI port\n");
++
++	ret = devm_add_action_or_reset(dev, wusb3812_unregister_tcpci_port,
++				       chip);
++	if (ret)
++		return ret;
++
++	ret = devm_request_threaded_irq(dev, client->irq, NULL, wusb3812_irq,
++					IRQF_ONESHOT, dev_name(dev), chip);
++	if (ret)
++		return ret;
++
++	val = cpu_to_le16(alert_mask);
++	ret = regmap_raw_write(chip->data.regmap, TCPC_ALERT_MASK, &val,
++			       sizeof(val));
++	if (ret)
++		return ret;
++
++	dev_info(dev, "WUSB3812 device ID %04x\n", chip->did);
++
++	return 0;
++}
++
++static const struct i2c_device_id wusb3812_id[] = {
++	{ "wusb3812" },
++	{ }
++};
++MODULE_DEVICE_TABLE(i2c, wusb3812_id);
++
++static const struct of_device_id wusb3812_of_match[] = {
++	{ .compatible = "willsemi,wusb3812" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, wusb3812_of_match);
++
++static struct i2c_driver wusb3812_i2c_driver = {
++	.driver = {
++		.name = "wusb3812",
++		.of_match_table = wusb3812_of_match,
++	},
++	.probe = wusb3812_probe,
++	.id_table = wusb3812_id,
++};
++module_i2c_driver(wusb3812_i2c_driver);
++
++MODULE_DESCRIPTION("WillSemi WUSB3812 USB Type-C Port Controller Interface driver");
++MODULE_LICENSE("GPL");
+-- 
+2.56.1
+

@@ -1,0 +1,27 @@
+From da367b228c3dce0b94dde8a83ed51f90fc41b835 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:10 -0500
+Subject: [PATCH 152/291] dt-bindings: display: panel: himax,hx83102: add the
+ BOE panel of the sycamore tablet
+
+The compatible is a placeholder until the panel's BOE part number is known.
+---
+ .../devicetree/bindings/display/panel/himax,hx83102.yaml        | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/display/panel/himax,hx83102.yaml b/Documentation/devicetree/bindings/display/panel/himax,hx83102.yaml
+index 7667428bf9a8..2392f10fb0fc 100644
+--- a/Documentation/devicetree/bindings/display/panel/himax,hx83102.yaml
++++ b/Documentation/devicetree/bindings/display/panel/himax,hx83102.yaml
+@@ -18,6 +18,8 @@ properties:
+       - enum:
+           # Boe nv110wum-l60 11.0" WUXGA TFT LCD panel
+           - boe,nv110wum-l60
++          # BOE 1600x2560 90 Hz DSC panel of the Lenovo "sycamore" tablet
++          - boe,sycamore-hx83102j
+           # CSOT pna957qt1-1 10.95" WUXGA TFT LCD panel
+           - csot,pna957qt1-1
+           # Holitech HTF065H045 6.517" 720x1600 TFT LCD panel
+-- 
+2.56.1
+

@@ -1,0 +1,26 @@
+From 1573132d45ac583a25d082c120e2c9e136030d7e Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:12 -0500
+Subject: [PATCH 180/291] arm64: dts: mediatek: sycamore: let the touchscreen
+ follow the panel
+
+---
+ arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 59ebd9e305f2..ec7856da0774 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -393,6 +393,8 @@ touchscreen@0 {
+ 		pinctrl-names = "default";
+ 		pinctrl-0 = <&touch_int_pins>;
+ 		reset-gpios = <&pio 43 GPIO_ACTIVE_LOW>;
++		/* Shares the panel's controller; its reset wipes the firmware. */
++		panel = <&panel>;
+ 		firmware-name = "himax_boe_fw.bin";
+ 		touchscreen-size-x = <16000>;
+ 		touchscreen-size-y = <25600>;
+-- 
+2.56.1
+

@@ -1,0 +1,27 @@
+From 9b61babea63e5f687b3475255bcf96623bc1df80 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:15 -0500
+Subject: [PATCH 239/291] mfd: mt6377: add the RTC interrupt
+
+The SCK group's first interrupt, number 96 in the PMIC's numbering, is
+the RTC alarm. Add it so the RTC driver can request it.
+---
+ drivers/mfd/mt6377.c | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/drivers/mfd/mt6377.c b/drivers/mfd/mt6377.c
+index 6ced7992f256..0f20bb33adb9 100644
+--- a/drivers/mfd/mt6377.c
++++ b/drivers/mfd/mt6377.c
+@@ -77,6 +77,8 @@ static const struct regmap_irq mt6377_irqs[] = {
+ 	MT6377_IRQ(61),		/* CHRDET */
+ 	MT6377_IRQ(62),		/* CHRDET_EDGE */
+ 	MT6377_IRQ(63),		/* VCDT_HV_DET */
++	/* SCK */
++	MT6377_IRQ(96),		/* RTC */
+ 	/* AUD */
+ 	MT6377_IRQ(128),	/* AUDIO */
+ 	MT6377_IRQ(129),	/* ACCDET */
+-- 
+2.56.1
+

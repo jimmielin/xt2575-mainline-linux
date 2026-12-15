@@ -1,0 +1,40 @@
+From a3987d7e845e41bb1a10f9a3635bbe14de0ffc30 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:12 -0500
+Subject: [PATCH 191/291] arm64: configs: xt2575: enable the multimedia IOMMU
+ and SMI
+
+---
+ arch/arm64/configs/xt2575_bringup.config | 10 ++++++++--
+ 1 file changed, 8 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index 22e9dd6f8f62..2fd05632c3ae 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -280,14 +280,20 @@ CONFIG_TOUCHSCREEN_HIMAX_HX83102J=y
+ CONFIG_MTK_MMSYS=y
+ CONFIG_COMMON_CLK_MT6835_MMSYS=y
+ # Display: mediatek-drm (OVL/RDMA/.../DSC/DSI), the D-PHY, the BOE/HX83102J
+-# panel and its TPS65132-compatible bias supply. Without an IOMMU, scanout
+-# buffers come from CMA (placed below 4 GiB, the display engines' reach).
++# panel and its TPS65132-compatible bias supply.
+ CONFIG_DRM_MEDIATEK=y
+ CONFIG_PHY_MTK_MIPI_DSI=y
+ CONFIG_DRM_PANEL_HIMAX_HX83102=y
+ CONFIG_REGULATOR_TPS65132=y
+ # The panel logic supply (always-on VIO18) is described as a fixed regulator.
+ CONFIG_REGULATOR_FIXED_VOLTAGE=y
++# The display DMA engines sit behind the multimedia IOMMU and the SMI (whose
++# common takes its clocks from mminfra_config). Their ports stay untranslated
++# (the secure world owns their MMU enable), so scanout buffers come from CMA,
++# placed below 4 GiB, the engines' reach.
++CONFIG_COMMON_CLK_MT6835_MMINFRA=y
++CONFIG_MTK_SMI=y
++CONFIG_MTK_IOMMU=y
+ CONFIG_CMA=y
+ CONFIG_DMA_CMA=y
+ CONFIG_CMA_SIZE_MBYTES=128
+-- 
+2.56.1
+

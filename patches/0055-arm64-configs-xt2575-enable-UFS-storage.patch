@@ -1,0 +1,36 @@
+From 6dca74451d182c49cbeac91428bdd9cb21a64dc4 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:05 -0500
+Subject: [PATCH 055/291] arm64: configs: xt2575: enable UFS storage
+
+SCSI disk, GPT partitions, TI syscon resets and fixed regulators built in;
+the UFS host drivers as modules, loaded by hand during bring-up.
+---
+ arch/arm64/configs/xt2575_bringup.config | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index 31d1e969fa90..015a8ecbf764 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -141,3 +141,17 @@ CONFIG_USB_G_SERIAL=y
+ 
+ # /dev/mem, for the bring-up init's clock and register checks.
+ CONFIG_DEVMEM=y
++# UFS storage. The host drivers are modules, loaded by hand from the
++# shell so that a hang during bring-up leaves the console running.
++CONFIG_BLOCK=y
++CONFIG_PARTITION_ADVANCED=y
++CONFIG_EFI_PARTITION=y
++CONFIG_SCSI=y
++CONFIG_BLK_DEV_SD=y
++CONFIG_SCSI_UFSHCD=m
++CONFIG_SCSI_UFSHCD_PLATFORM=m
++CONFIG_SCSI_UFS_MEDIATEK=m
++CONFIG_RESET_CONTROLLER=y
++CONFIG_RESET_TI_SYSCON=y
++CONFIG_REGULATOR=y
++CONFIG_REGULATOR_FIXED_VOLTAGE=y
+-- 
+2.56.1
+

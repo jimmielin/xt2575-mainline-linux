@@ -1,0 +1,185 @@
+From 8faa055ec0b560d764f8d6e85372e922709c0823 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:10 -0500
+Subject: [PATCH 147/291] clk: mediatek: mt6835: add the mmsys clock gates
+
+42 gates in three registers, instantiated by the mmsys driver as for MT8186. The APB bus and HRT urgent gates serve mmsys as a whole and the display path does not start without them; their registers reset with the DISP power domain, so the domain enables them as subsys clocks instead of the clock framework keeping them critical.
+---
+ drivers/clk/mediatek/Kconfig         |   8 ++
+ drivers/clk/mediatek/Makefile        |   1 +
+ drivers/clk/mediatek/clk-mt6835-mm.c | 132 +++++++++++++++++++++++++++
+ 3 files changed, 141 insertions(+)
+ create mode 100644 drivers/clk/mediatek/clk-mt6835-mm.c
+
+diff --git a/drivers/clk/mediatek/Kconfig b/drivers/clk/mediatek/Kconfig
+index 8ebfcda8abfe..cda80fca8085 100644
+--- a/drivers/clk/mediatek/Kconfig
++++ b/drivers/clk/mediatek/Kconfig
+@@ -360,6 +360,14 @@ config COMMON_CLK_MT6835_MFGCFG
+ 	  This driver supports the MediaTek MT6835 mfgcfg clock gate, the
+ 	  GPU core clock.
+ 
++config COMMON_CLK_MT6835_MMSYS
++	tristate "Clock driver for MediaTek MT6835 mmsys"
++	depends on COMMON_CLK_MT6835
++	default COMMON_CLK_MT6835
++	help
++	  This driver supports the MediaTek MT6835 mmsys (display) clock
++	  gates.
++
+ config COMMON_CLK_MT6797
+ 	bool "Clock driver for MediaTek MT6797"
+ 	depends on (ARCH_MEDIATEK && ARM64) || COMPILE_TEST
+diff --git a/drivers/clk/mediatek/Makefile b/drivers/clk/mediatek/Makefile
+index 744529e1d9bd..b03bd3b9f94f 100644
+--- a/drivers/clk/mediatek/Makefile
++++ b/drivers/clk/mediatek/Makefile
+@@ -33,6 +33,7 @@ obj-$(CONFIG_COMMON_CLK_MT6835) += clk-mt6835-apmixedsys.o clk-mt6835-topckgen.o
+ 				   clk-mt6835-vlpckgen.o clk-mt6835-infra_ao.o \
+ 				   clk-mt6835-peri_ao.o clk-mt6835-imp_iic_wrap.o
+ obj-$(CONFIG_COMMON_CLK_MT6835_MFGCFG) += clk-mt6835-mfgcfg.o
++obj-$(CONFIG_COMMON_CLK_MT6835_MMSYS) += clk-mt6835-mm.o
+ obj-$(CONFIG_COMMON_CLK_MT6797) += clk-mt6797.o
+ obj-$(CONFIG_COMMON_CLK_MT6797_IMGSYS) += clk-mt6797-img.o
+ obj-$(CONFIG_COMMON_CLK_MT6797_MMSYS) += clk-mt6797-mm.o
+diff --git a/drivers/clk/mediatek/clk-mt6835-mm.c b/drivers/clk/mediatek/clk-mt6835-mm.c
+new file mode 100644
+index 000000000000..04e0b0b895b2
+--- /dev/null
++++ b/drivers/clk/mediatek/clk-mt6835-mm.c
+@@ -0,0 +1,132 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * Copyright (c) 2022 MediaTek Inc.
++ * Author: Chuan-Wen Chen <chuan-wen.chen@mediatek.com>
++ * Copyright (c) 2026 Haipeng Lin <jimmie.lin@gmail.com>
++ *
++ * MediaTek MT6835 MMSYS (dispsys_config) clock gates.
++ *
++ * The gates live in the mmsys register block, so the mmsys driver
++ * instantiates this driver as a child device. Every display engine on the
++ * main path sits behind one of these gates; the bootloader leaves the ones
++ * it uses ungated, and a simple-framebuffer that keeps scanning out the
++ * bootloader's buffer must list them to survive unused-clock cleanup.
++ */
++#include <dt-bindings/clock/mediatek,mt6835-clock.h>
++
++#include <linux/clk-provider.h>
++#include <linux/module.h>
++#include <linux/platform_device.h>
++
++#include "clk-gate.h"
++#include "clk-mtk.h"
++
++static const struct mtk_gate_regs mm0_cg_regs = {
++	.set_ofs = 0x104,
++	.clr_ofs = 0x108,
++	.sta_ofs = 0x100,
++};
++
++static const struct mtk_gate_regs mm1_cg_regs = {
++	.set_ofs = 0x114,
++	.clr_ofs = 0x118,
++	.sta_ofs = 0x110,
++};
++
++static const struct mtk_gate_regs mm2_cg_regs = {
++	.set_ofs = 0x1a4,
++	.clr_ofs = 0x1a8,
++	.sta_ofs = 0x1a0,
++};
++
++#define GATE_MM0(_id, _name, _parent, _shift)				\
++	GATE_MTK(_id, _name, _parent, &mm0_cg_regs, _shift,		\
++		 &mtk_clk_gate_ops_setclr)
++
++#define GATE_MM1(_id, _name, _parent, _shift)				\
++	GATE_MTK(_id, _name, _parent, &mm1_cg_regs, _shift,		\
++		 &mtk_clk_gate_ops_setclr)
++
++#define GATE_MM2(_id, _name, _parent, _shift)				\
++	GATE_MTK(_id, _name, _parent, &mm2_cg_regs, _shift,		\
++		 &mtk_clk_gate_ops_setclr)
++
++static const struct mtk_gate mm_clks[] = {
++	/* MM0 */
++	GATE_MM0(CLK_MM_DISP_MUTEX0, "mm_disp_mutex0", "disp0_ck", 0),
++	GATE_MM0(CLK_MM_DISP_OVL0, "mm_disp_ovl0", "disp0_ck", 1),
++	GATE_MM0(CLK_MM_DISP_FAKE_ENG0, "mm_disp_fake_eng0", "disp0_ck", 3),
++	GATE_MM0(CLK_MM_INLINEROT0, "mm_inlinerot0", "disp0_ck", 4),
++	GATE_MM0(CLK_MM_DISP_WDMA0, "mm_disp_wdma0", "disp0_ck", 5),
++	GATE_MM0(CLK_MM_DISP_FAKE_ENG1, "mm_disp_fake_eng1", "disp0_ck", 6),
++	GATE_MM0(CLK_MM_DISP_DBI0, "mm_disp_dbi0", "disp0_ck", 7),
++	GATE_MM0(CLK_MM_DISP_OVL0_2L_NW, "mm_disp_ovl0_2l_nw", "disp0_ck", 8),
++	GATE_MM0(CLK_MM_DISP_RDMA0, "mm_disp_rdma0", "disp0_ck", 9),
++	GATE_MM0(CLK_MM_DISP_RDMA1, "mm_disp_rdma1", "disp0_ck", 10),
++	GATE_MM0(CLK_MM_DISP_DLI_ASYNC0, "mm_disp_dli_async0", "disp0_ck", 11),
++	GATE_MM0(CLK_MM_DISP_DLI_ASYNC1, "mm_disp_dli_async1", "disp0_ck", 12),
++	GATE_MM0(CLK_MM_DISP_DLI_ASYNC2, "mm_disp_dli_async2", "disp0_ck", 13),
++	GATE_MM0(CLK_MM_DISP_DLO_ASYNC0, "mm_disp_dlo_async0", "disp0_ck", 14),
++	GATE_MM0(CLK_MM_DISP_DLO_ASYNC1, "mm_disp_dlo_async1", "disp0_ck", 15),
++	GATE_MM0(CLK_MM_DISP_DLO_ASYNC2, "mm_disp_dlo_async2", "disp0_ck", 16),
++	GATE_MM0(CLK_MM_DISP_RSZ0, "mm_disp_rsz0", "disp0_ck", 17),
++	GATE_MM0(CLK_MM_DISP_COLOR0, "mm_disp_color0", "disp0_ck", 18),
++	GATE_MM0(CLK_MM_DISP_CCORR0, "mm_disp_ccorr0", "disp0_ck", 19),
++	GATE_MM0(CLK_MM_DISP_AAL0, "mm_disp_aal0", "disp0_ck", 21),
++	GATE_MM0(CLK_MM_DISP_GAMMA0, "mm_disp_gamma0", "disp0_ck", 22),
++	GATE_MM0(CLK_MM_DISP_POSTMASK0, "mm_disp_postmask0", "disp0_ck", 23),
++	GATE_MM0(CLK_MM_DISP_DITHER0, "mm_disp_dither0", "disp0_ck", 24),
++	GATE_MM0(CLK_MM_DISP_DSC_WRAP0, "mm_disp_dsc_wrap0", "disp0_ck", 27),
++	GATE_MM0(CLK_MM_DSI0, "mm_dsi0", "disp0_ck", 29),
++	/* MM1 */
++	GATE_MM1(CLK_MM_DISP_DP_INTF0, "mm_disp_dp_intf0", "disp0_ck", 0),
++	/*
++	 * Serves mmsys as a whole rather than one engine; the display path
++	 * does not start without it. The DISP power domain enables it.
++	 */
++	GATE_MM1(CLK_MM_APB_BUS, "mm_apb_bus", "disp0_ck", 1),
++	GATE_MM1(CLK_MM_DISP_TDSHP0, "mm_disp_tdshp0", "disp0_ck", 2),
++	GATE_MM1(CLK_MM_DISP_C3D0, "mm_disp_c3d0", "disp0_ck", 3),
++	GATE_MM1(CLK_MM_DISP_Y2R0, "mm_disp_y2r0", "disp0_ck", 4),
++	GATE_MM1(CLK_MM_MDP_AAL0, "mm_mdp_aal0", "disp0_ck", 5),
++	GATE_MM1(CLK_MM_DISP_CHIST0, "mm_disp_chist0", "disp0_ck", 6),
++	GATE_MM1(CLK_MM_DISP_CHIST1, "mm_disp_chist1", "disp0_ck", 7),
++	GATE_MM1(CLK_MM_DISP_OVL0_2L, "mm_disp_ovl0_2l", "disp0_ck", 8),
++	GATE_MM1(CLK_MM_DLI_ASYNC3, "mm_dli_async3", "disp0_ck", 9),
++	GATE_MM1(CLK_MM_DLO_ASYNC3, "mm_dlo_async3", "disp0_ck", 10),
++	GATE_MM1(CLK_MM_DISP_OVL1_2L, "mm_disp_ovl1_2l", "disp0_ck", 12),
++	GATE_MM1(CLK_MM_DISP_OVL1_2L_NW, "mm_disp_ovl1_2l_nw", "disp0_ck", 16),
++	GATE_MM1(CLK_MM_SMI_IOMMU, "mm_smi_iommu", "disp0_ck", 20),
++	/* MM2 */
++	GATE_MM2(CLK_MM_DSI0_DSI_CK_DOMAIN, "mm_dsi0_dsi_domain", "f26m_ck", 0),
++	GATE_MM2(CLK_MM_DISP_DBPI, "mm_disp_dbpi", "dbi_ck", 3),
++	/*
++	 * The display's hard-real-time ("HRT") urgent signalling, for mmsys
++	 * as a whole. The DISP power domain enables it.
++	 */
++	GATE_MM2(CLK_MM_DISP_HRT_URGENT, "mm_disp_hrt_urgent", "f26m_ck", 12),
++};
++
++static const struct mtk_clk_desc mm_desc = {
++	.clks = mm_clks,
++	.num_clks = ARRAY_SIZE(mm_clks),
++};
++
++static const struct platform_device_id clk_mt6835_mm_id_table[] = {
++	{ .name = "clk-mt6835-mm", .driver_data = (kernel_ulong_t)&mm_desc },
++	{ /* sentinel */ }
++};
++MODULE_DEVICE_TABLE(platform, clk_mt6835_mm_id_table);
++
++static struct platform_driver clk_mt6835_mm_drv = {
++	.probe = mtk_clk_pdev_probe,
++	.remove = mtk_clk_pdev_remove,
++	.driver = {
++		.name = "clk-mt6835-mm",
++	},
++	.id_table = clk_mt6835_mm_id_table,
++};
++module_platform_driver(clk_mt6835_mm_drv);
++
++MODULE_DESCRIPTION("MediaTek MT6835 MMSYS clock driver");
++MODULE_LICENSE("GPL");
+-- 
+2.56.1
+

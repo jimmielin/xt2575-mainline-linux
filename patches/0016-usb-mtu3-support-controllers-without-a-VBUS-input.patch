@@ -1,0 +1,135 @@
+From 4c41ce9b965dd7b8aa1e29070459e3b7e88d297a Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:03 -0500
+Subject: [PATCH 016/291] usb: mtu3: support controllers without a VBUS input
+
+With "mediatek,force-vbus", force VBUS on in U3D_MISC_CTRL while the
+device side runs and take USB2 port 0 out of OTG selection, which would
+otherwise follow the absent VBUS/ID signals; undo both when the device
+side stops. Without this the gadget on MT6835 stays "not attached": the
+PHY's forced VBUSVALID does not reach the MAC.
+
+Also release the forced VBUS across system suspend: the IP does not
+enter its sleep state while VBUS is forced on, so the suspend failed
+with "ip sleep failed" (-EBUSY) whenever the gadget was bound.
+
+This matches what MediaTek's downstream driver does for the same
+property.
+---
+ drivers/usb/mtu3/mtu3.h      |  3 +++
+ drivers/usb/mtu3/mtu3_core.c | 37 ++++++++++++++++++++++++++++++++++++
+ drivers/usb/mtu3/mtu3_plat.c |  1 +
+ 3 files changed, 41 insertions(+)
+
+diff --git a/drivers/usb/mtu3/mtu3.h b/drivers/usb/mtu3/mtu3.h
+index ba5a63669e5f..fa083f37a06a 100644
+--- a/drivers/usb/mtu3/mtu3.h
++++ b/drivers/usb/mtu3/mtu3.h
+@@ -242,6 +242,8 @@ struct otg_switch_mtk {
+  * @u3p_dis_msk: mask of disabling usb3 ports, for example, bit0==1 to
+  *		disable u3port0, bit1==1 to disable u3port1,... etc
+  * @dbgfs_root: only used when supports manual dual-role switch via debugfs
++ * @force_vbus: the controller has no VBUS input, so the device side must be
++ *		told by software that VBUS is present while it runs
+  * @uwk_en: it's true when supports remote wakeup in host mode
+  * @uwk: syscon including usb wakeup glue layer between SSUSB IP and SPM
+  * @uwk_reg_base: the base address of the wakeup glue layer in @uwk
+@@ -267,6 +269,7 @@ struct ssusb_mtk {
+ 	int u2p_dis_msk;
+ 	int u3p_dis_msk;
+ 	struct dentry *dbgfs_root;
++	bool force_vbus;
+ 	/* usb wakeup for host mode */
+ 	bool uwk_en;
+ 	struct regmap *uwk;
+diff --git a/drivers/usb/mtu3/mtu3_core.c b/drivers/usb/mtu3/mtu3_core.c
+index 990e2e8e6bc2..834bb3de5136 100644
+--- a/drivers/usb/mtu3/mtu3_core.c
++++ b/drivers/usb/mtu3/mtu3_core.c
+@@ -350,6 +350,35 @@ void mtu3_dev_on_off(struct mtu3 *mtu, int is_on)
+ 		usb_speed_string(mtu->speed), is_on ? "+" : "-");
+ }
+ 
++/*
++ * On controllers without a VBUS input, the device MAC never sees VBUS and so
++ * never leaves the unattached state. Force VBUS on while the device side runs
++ * (and take the USB2 port out of OTG selection, which would otherwise follow
++ * the absent ID/VBUS signals); hand it back when the device side stops and
++ * across system suspend, as the IP does not enter its sleep state while VBUS
++ * is forced on.
++ */
++static void mtu3_force_vbus(struct mtu3 *mtu, bool on)
++{
++	struct ssusb_mtk *ssusb = mtu->ssusb;
++
++	if (!ssusb->force_vbus)
++		return;
++
++	if (on) {
++		mtu3_clrbits(mtu->ippc_base, SSUSB_U2_CTRL(0),
++			     SSUSB_U2_PORT_OTG_SEL);
++		mtu3_setbits(mtu->mac_base, U3D_MISC_CTRL,
++			     VBUS_FRC_EN | VBUS_ON);
++	} else {
++		mtu3_clrbits(mtu->mac_base, U3D_MISC_CTRL,
++			     VBUS_FRC_EN | VBUS_ON);
++		if (ssusb->dr_mode == USB_DR_MODE_OTG)
++			mtu3_setbits(mtu->ippc_base, SSUSB_U2_CTRL(0),
++				     SSUSB_U2_PORT_OTG_SEL);
++	}
++}
++
+ void mtu3_start(struct mtu3 *mtu)
+ {
+ 	void __iomem *mbase = mtu->mac_base;
+@@ -359,6 +388,7 @@ void mtu3_start(struct mtu3 *mtu)
+ 
+ 	mtu3_dev_power_on(mtu);
+ 	mtu3_csr_init(mtu);
++	mtu3_force_vbus(mtu, true);
+ 	mtu3_set_speed(mtu, mtu->speed);
+ 
+ 	/* Initialize the default interrupts */
+@@ -378,6 +408,7 @@ void mtu3_stop(struct mtu3 *mtu)
+ 	if (mtu->softconnect)
+ 		mtu3_dev_on_off(mtu, 0);
+ 
++	mtu3_force_vbus(mtu, false);
+ 	mtu->is_active = 0;
+ 	mtu3_dev_power_down(mtu);
+ }
+@@ -1043,6 +1074,9 @@ int ssusb_gadget_suspend(struct ssusb_mtk *ssusb, pm_message_t msg)
+ 	if (mtu->softconnect && !PMSG_IS_AUTO(msg))
+ 		mtu3_dev_on_off(mtu, 0);
+ 
++	if (mtu->is_active && !PMSG_IS_AUTO(msg))
++		mtu3_force_vbus(mtu, false);
++
+ 	mtu3_dev_suspend(mtu);
+ 	synchronize_irq(mtu->irq);
+ 
+@@ -1058,6 +1092,9 @@ int ssusb_gadget_resume(struct ssusb_mtk *ssusb, pm_message_t msg)
+ 
+ 	mtu3_dev_resume(mtu);
+ 
++	if (mtu->is_active && !PMSG_IS_AUTO(msg))
++		mtu3_force_vbus(mtu, true);
++
+ 	/* Restore soft connect for system resume */
+ 	if (mtu->softconnect && !PMSG_IS_AUTO(msg))
+ 		mtu3_dev_on_off(mtu, 1);
+diff --git a/drivers/usb/mtu3/mtu3_plat.c b/drivers/usb/mtu3/mtu3_plat.c
+index b4f4c776adb9..35e8389d19cc 100644
+--- a/drivers/usb/mtu3/mtu3_plat.c
++++ b/drivers/usb/mtu3/mtu3_plat.c
+@@ -272,6 +272,7 @@ static int get_ssusb_rscs(struct platform_device *pdev, struct ssusb_mtk *ssusb)
+ 		ssusb->dr_mode = USB_DR_MODE_OTG;
+ 
+ 	of_property_read_u32(node, "mediatek,u3p-dis-msk", &ssusb->u3p_dis_msk);
++	ssusb->force_vbus = of_property_read_bool(node, "mediatek,force-vbus");
+ 
+ 	if (ssusb->dr_mode == USB_DR_MODE_PERIPHERAL)
+ 		goto out;
+-- 
+2.56.1
+

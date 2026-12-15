@@ -1,0 +1,94 @@
+From 1d2eec0c5651dfc1e438d2940568c1dfc81b5d21 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:08 -0500
+Subject: [PATCH 116/291] power: supply: bq256xx: support ti,no-thermistor on
+ SC89601D
+
+The SC89601D ignores its TS pin for charging and boost when NTC_DIS
+(bit 0 of extension register 0x0e) is set. Extend its register map to
+the extension registers, kept uncached since they hold status bits,
+and set NTC_DIS from ti,no-thermistor.
+
+Tested on a Motorola moto pad 2026, whose TS pin reads "normal" at any
+battery temperature (no cool zone reported at 14 degC with the cool
+threshold raised to 20 degC): NTC_DIS reads back set, charging
+unaffected.
+---
+ drivers/power/supply/bq256xx_charger.c | 33 ++++++++++++++++++++++++--
+ 1 file changed, 31 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/power/supply/bq256xx_charger.c b/drivers/power/supply/bq256xx_charger.c
+index fd0fafc503c7..dc3ed2e83a49 100644
+--- a/drivers/power/supply/bq256xx_charger.c
++++ b/drivers/power/supply/bq256xx_charger.c
+@@ -44,6 +44,10 @@
+ #define BQ256XX_TS_IGNORE		BIT(6)
+ #define BQ256XX_TS_IGNORE_SHIFT		6
+ 
++/* SC89601D extension registers: JEITA (0x0c), boost and VREG trim (0x0d) */
++#define SC89601D_CHARGER_CONTROL_6	0x0e
++#define SC89601D_NTC_DIS		BIT(0)
++
+ #define BQ256XX_VINDPM_MASK		GENMASK(3, 0)
+ #define BQ256XX_VINDPM_STEP_uV		100000
+ #define BQ256XX_VINDPM_OFFSET_uV	3900000
+@@ -742,6 +746,13 @@ static int bq256xx_set_ts_ignore(struct bq256xx_device *bq, bool ts_ignore)
+ 				BQ256XX_TS_IGNORE, (ts_ignore ? 1 : 0) << BQ256XX_TS_IGNORE_SHIFT);
+ }
+ 
++static int sc89601d_set_ts_ignore(struct bq256xx_device *bq, bool ts_ignore)
++{
++	return regmap_update_bits(bq->regmap, SC89601D_CHARGER_CONTROL_6,
++				  SC89601D_NTC_DIS,
++				  ts_ignore ? SC89601D_NTC_DIS : 0);
++}
++
+ static int bq256xx_get_prechrg_curr(struct bq256xx_device *bq)
+ {
+ 	unsigned int prechg_and_term_curr_lim;
+@@ -1439,6 +1450,24 @@ static const struct regmap_config bq25600_regmap_config = {
+ 	.volatile_reg = bq256xx_is_volatile_reg,
+ };
+ 
++static bool sc89601d_is_volatile_reg(struct device *dev, unsigned int reg)
++{
++	/* The extension registers hold status bits and have no cached default */
++	return bq256xx_is_volatile_reg(dev, reg) ||
++	       reg > BQ256XX_PART_INFORMATION;
++}
++
++static const struct regmap_config sc89601d_regmap_config = {
++	.reg_bits = 8,
++	.val_bits = 8,
++
++	.max_register = SC89601D_CHARGER_CONTROL_6,
++	.reg_defaults	= bq2560x_reg_defs,
++	.num_reg_defaults = ARRAY_SIZE(bq2560x_reg_defs),
++	.cache_type = REGCACHE_FLAT,
++	.volatile_reg = sc89601d_is_volatile_reg,
++};
++
+ static const struct regmap_config bq25611d_regmap_config = {
+ 	.reg_bits = 8,
+ 	.val_bits = 8,
+@@ -1560,7 +1589,7 @@ static const struct bq256xx_chip_info bq256xx_chip_info_tbl[] = {
+ 
+ 	[SC89601D] = {
+ 		.model_id = SC89601D,
+-		.bq256xx_regmap_config = &bq25600_regmap_config,
++		.bq256xx_regmap_config = &sc89601d_regmap_config,
+ 		.bq256xx_get_ichg = bq256xx_get_ichg_curr,
+ 		.bq256xx_get_iindpm = bq256xx_get_input_curr_lim,
+ 		.bq256xx_get_vbatreg = sc89601d_get_chrg_volt,
+@@ -1575,7 +1604,7 @@ static const struct bq256xx_chip_info bq256xx_chip_info_tbl[] = {
+ 		.bq256xx_set_iprechg = bq256xx_set_prechrg_curr,
+ 		.bq256xx_set_vindpm = sc89601d_set_input_volt_lim,
+ 		.bq256xx_set_charge_type = bq256xx_set_charge_type,
+-		.bq256xx_set_ts_ignore = NULL,
++		.bq256xx_set_ts_ignore = sc89601d_set_ts_ignore,
+ 
+ 		.bq256xx_def_ichg = BQ2560X_ICHG_DEF_uA,
+ 		.bq256xx_def_iindpm = BQ256XX_IINDPM_DEF_uA,
+-- 
+2.56.1
+

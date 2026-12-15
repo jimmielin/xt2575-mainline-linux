@@ -1,0 +1,25 @@
+From f8fed640bb2d1d816819a5813c64b574e66fda92 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:16 -0500
+Subject: [PATCH 254/291] dt-bindings: display: mediatek: postmask: add MT6835
+
+The MT6835 POSTMASK block is compatible with the MT8192 one.
+---
+ .../devicetree/bindings/display/mediatek/mediatek,postmask.yaml  | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/display/mediatek/mediatek,postmask.yaml b/Documentation/devicetree/bindings/display/mediatek/mediatek,postmask.yaml
+index fb6fe4742624..4082148c848b 100644
+--- a/Documentation/devicetree/bindings/display/mediatek/mediatek,postmask.yaml
++++ b/Documentation/devicetree/bindings/display/mediatek/mediatek,postmask.yaml
+@@ -25,6 +25,7 @@ properties:
+           - mediatek,mt8192-disp-postmask
+       - items:
+           - enum:
++              - mediatek,mt6835-disp-postmask
+               - mediatek,mt8186-disp-postmask
+               - mediatek,mt8188-disp-postmask
+           - const: mediatek,mt8192-disp-postmask
+-- 
+2.56.1
+

@@ -1,0 +1,30 @@
+From d31cbd5130f33430772440b5abccb7004ccb3b6b Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:05 -0500
+Subject: [PATCH 051/291] arm64: dts: mediatek: sycamore: keep the backlight
+ PWM clocks with the framebuffer
+
+The bootloader drives the backlight through the display PWM; without a
+backlight driver, the framebuffer holds its clocks so that gating unused
+clocks does not turn the panel dark.
+---
+ arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index f369d2840e54..e8717dcb29ab 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -71,6 +71,9 @@ framebuffer0: framebuffer@fcf2b000 {
+ 			height = <2560>;
+ 			stride = <(1600 * 4)>;
+ 			format = "a8r8g8b8";
++			/* The backlight is driven by the display PWM. */
++			clocks = <&pericfg_ao CLK_PERAO_DISP_PWM0>,
++				 <&topckgen CLK_TOP_DISP_PWM_SEL>;
+ 			power-domains = <&spm MT6835_POWER_DOMAIN_DISP>;
+ 		};
+ 	};
+-- 
+2.56.1
+

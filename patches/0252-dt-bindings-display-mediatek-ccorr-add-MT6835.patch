@@ -1,0 +1,25 @@
+From 20f0a52ab5ba115b9a79d870e6f9d408dde81362 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:16 -0500
+Subject: [PATCH 252/291] dt-bindings: display: mediatek: ccorr: add MT6835
+
+The MT6835 CCORR block is compatible with the MT8192 one.
+---
+ .../devicetree/bindings/display/mediatek/mediatek,ccorr.yaml     | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/display/mediatek/mediatek,ccorr.yaml b/Documentation/devicetree/bindings/display/mediatek/mediatek,ccorr.yaml
+index 5c5068128d0c..fa8b5246e872 100644
+--- a/Documentation/devicetree/bindings/display/mediatek/mediatek,ccorr.yaml
++++ b/Documentation/devicetree/bindings/display/mediatek/mediatek,ccorr.yaml
+@@ -31,6 +31,7 @@ properties:
+           - const: mediatek,mt8183-disp-ccorr
+       - items:
+           - enum:
++              - mediatek,mt6835-disp-ccorr
+               - mediatek,mt8186-disp-ccorr
+               - mediatek,mt8188-disp-ccorr
+               - mediatek,mt8195-disp-ccorr
+-- 
+2.56.1
+

@@ -1,0 +1,216 @@
+From f02ae422b8a923ed7c91bc16149504751810362e Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:07 -0500
+Subject: [PATCH 095/291] rtc: mt6397: allow setting the time on MT6377
+
+The MT6377 can gate the RTC's 32 kHz and main clocks through its
+SCK_TOP clock gate register; values written to the time counters only
+reach the RTC with both running. Around the time write and its write
+trigger, ungate whichever of the two is gated (1 ms settle), and gate
+it again afterwards. The vendor driver gates both after every write;
+here the state the bootloader left (both running on this board) is
+kept instead.
+
+The setting path writes only the time counters and the write trigger,
+never BBPU. Alarms, update interrupts and the spare bytes stay
+unavailable (the alarm needs the PMIC's SCK interrupt group, not
+described yet), so read_only becomes time_only.
+---
+ drivers/rtc/rtc-mt6397.c       | 69 +++++++++++++++++++++++++++++++---
+ include/linux/mfd/mt6397/rtc.h | 20 +++++++++-
+ 2 files changed, 81 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/rtc/rtc-mt6397.c b/drivers/rtc/rtc-mt6397.c
+index 60c32d7d953c..d07b4a4572b0 100644
+--- a/drivers/rtc/rtc-mt6397.c
++++ b/drivers/rtc/rtc-mt6397.c
+@@ -6,6 +6,7 @@
+ 
+ #include <linux/array_size.h>
+ #include <linux/bitfield.h>
++#include <linux/delay.h>
+ #include <linux/err.h>
+ #include <linux/interrupt.h>
+ #include <linux/mfd/mt6397/core.h>
+@@ -39,6 +40,47 @@ static int mtk_rtc_write_trigger(struct mt6397_rtc *rtc)
+ 	return ret;
+ }
+ 
++/*
++ * Some PMICs can gate the RTC's clocks while nothing writes to it; written
++ * values only reach the RTC with both clocks running. Ungate them for a
++ * write and afterwards gate again only what was gated before.
++ */
++static void mtk_rtc_clk_ungate(struct mt6397_rtc *rtc)
++{
++	const struct mtk_rtc_data *d = rtc->data;
++	unsigned int val;
++
++	rtc->ckpdn_gated = 0;
++	if (!rtc->pmic_regmap)
++		return;
++
++	if (regmap_read(rtc->pmic_regmap, d->ckpdn, &val))
++		val = d->ckpdn_32k | d->ckpdn_mclk;
++	rtc->ckpdn_gated = val & (d->ckpdn_32k | d->ckpdn_mclk);
++	if (!rtc->ckpdn_gated)
++		return;
++
++	if (rtc->ckpdn_gated & d->ckpdn_32k)
++		regmap_write(rtc->pmic_regmap, d->ckpdn_clr, d->ckpdn_32k);
++	if (rtc->ckpdn_gated & d->ckpdn_mclk)
++		regmap_write(rtc->pmic_regmap, d->ckpdn_clr, d->ckpdn_mclk);
++	mdelay(1);
++}
++
++static void mtk_rtc_clk_restore(struct mt6397_rtc *rtc)
++{
++	const struct mtk_rtc_data *d = rtc->data;
++
++	if (!rtc->ckpdn_gated)
++		return;
++
++	if (rtc->ckpdn_gated & d->ckpdn_32k)
++		regmap_write(rtc->pmic_regmap, d->ckpdn_set, d->ckpdn_32k);
++	if (rtc->ckpdn_gated & d->ckpdn_mclk)
++		regmap_write(rtc->pmic_regmap, d->ckpdn_set, d->ckpdn_mclk);
++	mdelay(1);
++}
++
+ static irqreturn_t mtk_rtc_irq_handler_thread(int irq, void *data)
+ {
+ 	struct mt6397_rtc *rtc = data;
+@@ -128,6 +170,7 @@ static int mtk_rtc_set_time(struct device *dev, struct rtc_time *tm)
+ 		data[RTC_OFFSET_YEAR] -= 68;
+ 
+ 	mutex_lock(&rtc->lock);
++	mtk_rtc_clk_ungate(rtc);
+ 	ret = regmap_bulk_write(rtc->regmap, rtc->addr_base + RTC_TC_SEC,
+ 				data, RTC_OFFSET_COUNT);
+ 	if (ret < 0)
+@@ -137,6 +180,7 @@ static int mtk_rtc_set_time(struct device *dev, struct rtc_time *tm)
+ 	ret = mtk_rtc_write_trigger(rtc);
+ 
+ exit:
++	mtk_rtc_clk_restore(rtc);
+ 	mutex_unlock(&rtc->lock);
+ 	return ret;
+ }
+@@ -253,8 +297,9 @@ static const struct rtc_class_ops mtk_rtc_ops = {
+ 	.set_alarm  = mtk_rtc_set_alarm,
+ };
+ 
+-static const struct rtc_class_ops mtk_rtc_ro_ops = {
++static const struct rtc_class_ops mtk_rtc_time_ops = {
+ 	.read_time  = mtk_rtc_read_time,
++	.set_time   = mtk_rtc_set_time,
+ };
+ 
+ /*
+@@ -405,7 +450,7 @@ static int mtk_rtc_probe(struct platform_device *pdev)
+ 	else
+ 		return -EINVAL;
+ 
+-	if (rtc->data->read_only) {
++	if (rtc->data->time_only) {
+ 		rtc->irq = -ENXIO;
+ 	} else {
+ 		rtc->irq = platform_get_irq(pdev, 0);
+@@ -420,6 +465,12 @@ static int mtk_rtc_probe(struct platform_device *pdev)
+ 	} else {
+ 		rtc->regmap = mt6397_chip->regmap;
+ 	}
++
++	if (rtc->data->ckpdn) {
++		rtc->pmic_regmap = dev_get_regmap(pdev->dev.parent, NULL);
++		if (!rtc->pmic_regmap)
++			return -ENODEV;
++	}
+ 	mutex_init(&rtc->lock);
+ 
+ 	platform_set_drvdata(pdev, rtc);
+@@ -428,8 +479,8 @@ static int mtk_rtc_probe(struct platform_device *pdev)
+ 	if (IS_ERR(rtc->rtc_dev))
+ 		return PTR_ERR(rtc->rtc_dev);
+ 
+-	if (rtc->data->read_only) {
+-		rtc->rtc_dev->ops = &mtk_rtc_ro_ops;
++	if (rtc->data->time_only) {
++		rtc->rtc_dev->ops = &mtk_rtc_time_ops;
+ 		clear_bit(RTC_FEATURE_ALARM, rtc->rtc_dev->features);
+ 		clear_bit(RTC_FEATURE_UPDATE_INTERRUPT, rtc->rtc_dev->features);
+ 	} else {
+@@ -462,7 +513,7 @@ static int mtk_rtc_probe(struct platform_device *pdev)
+ 		return ret;
+ 
+ 	/* The spare bytes can only be written through the full interface. */
+-	if (rtc->data->read_only)
++	if (rtc->data->time_only)
+ 		return 0;
+ 
+ 	nvmem_cfg.priv = rtc;
+@@ -513,8 +564,14 @@ static const struct mtk_rtc_data mt6377_rtc_data = {
+ 	.wrtgr = RTC_WRTGR_MT6358,
+ 	.base = 0x588,
+ 	.spmi = true,
+-	.read_only = true,
++	.time_only = true,
+ 	.year_1968 = true,
++	/* SCK_TOP_CKPDN_CON0_L and its set/clear registers */
++	.ckpdn = 0x514,
++	.ckpdn_set = 0x515,
++	.ckpdn_clr = 0x516,
++	.ckpdn_32k = BIT(5),
++	.ckpdn_mclk = BIT(4),
+ };
+ 
+ static const struct of_device_id mt6397_rtc_of_match[] = {
+diff --git a/include/linux/mfd/mt6397/rtc.h b/include/linux/mfd/mt6397/rtc.h
+index 9663c8b69436..d45abb449c0d 100644
+--- a/include/linux/mfd/mt6397/rtc.h
++++ b/include/linux/mfd/mt6397/rtc.h
+@@ -77,16 +77,28 @@
+  *             provide it as a memory resource
+  * @spmi:      the PMIC is on SPMI, with 8-bit registers: the RTC's 16-bit
+  *             registers are accessed as low/high byte pairs
+- * @read_only: only reading the time is supported
++ * @time_only: only reading and setting the time are supported (no alarm,
++ *             update interrupt or spare bytes)
+  * @year_1968: the year register counts from 1968, as the bootloader of
+  *             this PMIC's platforms keeps it (rather than from 1900)
++ * @ckpdn:     PMIC clock gate register (1 = gated), for PMICs whose RTC
++ *             clocks may be gated: writes only reach the RTC with them running
++ * @ckpdn_set: PMIC register that gates clocks (write 1 to gate)
++ * @ckpdn_clr: PMIC register that ungates clocks (write 1 to ungate)
++ * @ckpdn_32k: the RTC 32 kHz clock bit in @ckpdn_set/@ckpdn_clr
++ * @ckpdn_mclk: the RTC main clock bit in @ckpdn_set/@ckpdn_clr
+  */
+ struct mtk_rtc_data {
+ 	u32                     wrtgr;
+ 	u32                     base;
+ 	bool                    spmi;
+-	bool                    read_only;
++	bool                    time_only;
+ 	bool                    year_1968;
++	u32                     ckpdn;
++	u32                     ckpdn_set;
++	u32                     ckpdn_clr;
++	u8                      ckpdn_32k;
++	u8                      ckpdn_mclk;
+ };
+ 
+ struct mt6397_rtc {
+@@ -95,6 +107,10 @@ struct mt6397_rtc {
+ 	/* Protect register access from multiple tasks */
+ 	struct mutex            lock;
+ 	struct regmap           *regmap;
++	/* The PMIC's own regmap, for the clock gates (with @ckpdn) */
++	struct regmap           *pmic_regmap;
++	/* RTC clock bits that were gated before the current write */
++	unsigned int            ckpdn_gated;
+ 	int                     irq;
+ 	u32                     addr_base;
+ 	const struct mtk_rtc_data *data;
+-- 
+2.56.1
+

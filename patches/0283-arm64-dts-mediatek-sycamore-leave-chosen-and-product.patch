@@ -1,0 +1,45 @@
+From e98ac8d0f01440870529fe5d9cae55f6a326551f Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Mon, 14 Dec 2026 15:20:55 -0500
+Subject: [PATCH 283/291] arm64: dts: mediatek: sycamore: leave /chosen and
+ /product_region to the LK overlay
+
+Both exist only for the bootloader: LK fills in /chosen and the dtbo
+placeholder targets it, and LK powers the tablet off on battery without
+/product_region. The local LK overlay (mainline/dtbo/sycamore-lk.dtso in
+the bring-up repository) now provides them, with /reserved-memory.
+---
+ .../dts/mediatek/mt6835-lenovo-sycamore.dts     | 17 -----------------
+ 1 file changed, 17 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index c7ccc77a36be..f2be3cd644d3 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -52,23 +52,6 @@ switch-hall-2 {
+ 		};
+ 	};
+ 
+-	/*
+-	 * Lenovo's LK bootloader checks the device's sales region before a
+-	 * normal boot and powers the tablet off when /product_region is
+-	 * missing. With a charger attached it restarts into its charging mode
+-	 * instead, which skips the check, so the failure only shows when
+-	 * booting on battery. The values are the ones the stock DT carries on
+-	 * this tablet.
+-	 */
+-	product_region {
+-		country = "TMO";
+-		province = "TMO";
+-		city = "TMO";
+-	};
+-
+-	chosen {
+-	};
+-
+ 	backlight: backlight {
+ 		compatible = "pwm-backlight";
+ 		/*
+-- 
+2.56.1
+

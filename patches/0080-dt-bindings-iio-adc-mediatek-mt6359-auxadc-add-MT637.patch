@@ -1,0 +1,83 @@
+From 735a991727e1e7d9752ae523c4abc804a7273f3b Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:06 -0500
+Subject: [PATCH 080/291] dt-bindings: iio: adc: mediatek,mt6359-auxadc: add
+ MT6377
+
+Add the MT6377 AUXADC, a child of the MT6377 PMIC, with its channel
+indices.
+---
+ .../iio/adc/mediatek,mt6359-auxadc.yaml       |  1 +
+ .../bindings/mfd/mediatek,mt6377.yaml         | 10 ++++++++++
+ .../iio/adc/mediatek,mt6377-auxadc.h          | 19 +++++++++++++++++++
+ 3 files changed, 30 insertions(+)
+ create mode 100644 include/dt-bindings/iio/adc/mediatek,mt6377-auxadc.h
+
+diff --git a/Documentation/devicetree/bindings/iio/adc/mediatek,mt6359-auxadc.yaml b/Documentation/devicetree/bindings/iio/adc/mediatek,mt6359-auxadc.yaml
+index c2f7387e4bfc..903d534320aa 100644
+--- a/Documentation/devicetree/bindings/iio/adc/mediatek,mt6359-auxadc.yaml
++++ b/Documentation/devicetree/bindings/iio/adc/mediatek,mt6359-auxadc.yaml
+@@ -26,6 +26,7 @@ properties:
+           - mediatek,mt6359-auxadc
+           - mediatek,mt6363-auxadc
+           - mediatek,mt6373-auxadc
++          - mediatek,mt6377-auxadc
+       - items:
+           - enum:
+               - mediatek,mt6365-auxadc
+diff --git a/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml b/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
+index 59adffd28c06..dcfd0d2651fb 100644
+--- a/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
++++ b/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
+@@ -28,6 +28,11 @@ properties:
+   "#size-cells":
+     const: 0
+ 
++  adc:
++    type: object
++    $ref: /schemas/iio/adc/mediatek,mt6359-auxadc.yaml#
++    unevaluatedProperties: false
++
+   regulators:
+     type: object
+     $ref: /schemas/regulator/mediatek,mt6377-regulator.yaml#
+@@ -52,6 +57,11 @@ examples:
+             #address-cells = <1>;
+             #size-cells = <0>;
+ 
++            adc {
++                compatible = "mediatek,mt6377-auxadc";
++                #io-channel-cells = <1>;
++            };
++
+             regulators {
+                 compatible = "mediatek,mt6377-regulator";
+ 
+diff --git a/include/dt-bindings/iio/adc/mediatek,mt6377-auxadc.h b/include/dt-bindings/iio/adc/mediatek,mt6377-auxadc.h
+new file mode 100644
+index 000000000000..1dd464fd0625
+--- /dev/null
++++ b/include/dt-bindings/iio/adc/mediatek,mt6377-auxadc.h
+@@ -0,0 +1,19 @@
++/* SPDX-License-Identifier: GPL-2.0-only OR BSD-2-Clause */
++
++#ifndef _DT_BINDINGS_MEDIATEK_MT6377_AUXADC_H
++#define _DT_BINDINGS_MEDIATEK_MT6377_AUXADC_H
++
++/* AUXADC Channel Indices */
++
++#define MT6377_AUXADC_BATADC		0
++#define MT6377_AUXADC_VCDT		1
++#define MT6377_AUXADC_BAT_TEMP		2
++#define MT6377_AUXADC_CHIP_TEMP		3
++#define MT6377_AUXADC_VCORE_TEMP	4
++#define MT6377_AUXADC_VPROC_TEMP	5
++#define MT6377_AUXADC_VGPU_TEMP		6
++#define MT6377_AUXADC_ACCDET		7
++#define MT6377_AUXADC_HPOFS_CAL		8
++#define MT6377_AUXADC_VBIF		9
++
++#endif
+-- 
+2.56.1
+

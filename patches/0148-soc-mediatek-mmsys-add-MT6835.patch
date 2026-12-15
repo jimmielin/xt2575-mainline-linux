@@ -1,0 +1,36 @@
+From c9cc28a395974c84abd08378799d8fb1e72c02e9 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:10 -0500
+Subject: [PATCH 148/291] soc: mediatek: mmsys: add MT6835
+
+Clock driver only for now; the routing table follows with the display pipeline.
+---
+ drivers/soc/mediatek/mtk-mmsys.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/soc/mediatek/mtk-mmsys.c b/drivers/soc/mediatek/mtk-mmsys.c
+index 2f3e0778bb17..394bfea63d7b 100644
+--- a/drivers/soc/mediatek/mtk-mmsys.c
++++ b/drivers/soc/mediatek/mtk-mmsys.c
+@@ -49,6 +49,10 @@ static const struct mtk_mmsys_driver_data mt6795_mmsys_driver_data = {
+ 	.num_resets = 64,
+ };
+ 
++static const struct mtk_mmsys_driver_data mt6835_mmsys_driver_data = {
++	.clk_driver = "clk-mt6835-mm",
++};
++
+ static const struct mtk_mmsys_driver_data mt6797_mmsys_driver_data = {
+ 	.clk_driver = "clk-mt6797-mm",
+ };
+@@ -463,6 +467,7 @@ static const struct of_device_id of_match_mtk_mmsys[] = {
+ 	{ .compatible = "mediatek,mt6779-mmsys", .data = &mt6779_mmsys_driver_data },
+ 	{ .compatible = "mediatek,mt6795-mmsys", .data = &mt6795_mmsys_driver_data },
+ 	{ .compatible = "mediatek,mt6797-mmsys", .data = &mt6797_mmsys_driver_data },
++	{ .compatible = "mediatek,mt6835-mmsys", .data = &mt6835_mmsys_driver_data },
+ 	{ .compatible = "mediatek,mt8167-mmsys", .data = &mt8167_mmsys_driver_data },
+ 	{ .compatible = "mediatek,mt8173-mmsys", .data = &mt8173_mmsys_driver_data },
+ 	{ .compatible = "mediatek,mt8183-mmsys", .data = &mt8183_mmsys_driver_data },
+-- 
+2.56.1
+

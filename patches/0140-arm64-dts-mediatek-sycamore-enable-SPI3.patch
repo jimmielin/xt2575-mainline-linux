@@ -1,0 +1,41 @@
+From 9225a415bfcf0829297e16290e5c06de1b9c6273 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:10 -0500
+Subject: [PATCH 140/291] arm64: dts: mediatek: sycamore: enable SPI3
+
+SPI3 carries the touch side of the Himax HX83102J touch and display
+driver chip.
+---
+ .../boot/dts/mediatek/mt6835-lenovo-sycamore.dts | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 98d86f9d81d0..be562322d0f7 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -252,6 +252,22 @@ pins-bus {
+ 			bias-pull-up;
+ 		};
+ 	};
++
++	spi3_pins: spi3-pins {
++		pins-bus {
++			pinmux = <PINMUX_GPIO68__FUNC_SPI3_CLK>,
++				 <PINMUX_GPIO69__FUNC_SPI3_CSB>,
++				 <PINMUX_GPIO70__FUNC_SPI3_MO>,
++				 <PINMUX_GPIO71__FUNC_SPI3_MI>;
++		};
++	};
++};
++
++/* The touch controller of the HX83102J touch and display driver chip */
++&spi3 {
++	pinctrl-names = "default";
++	pinctrl-0 = <&spi3_pins>;
++	status = "okay";
+ };
+ 
+ &spmi {
+-- 
+2.56.1
+

@@ -1,0 +1,72 @@
+From 3f16f2c1d850aa9d9960c080f84f0b32b8d1d34f Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:13 -0500
+Subject: [PATCH 204/291] dt-bindings: clock: mediatek: mt6835: add the mdpsys
+ clock controller
+
+mdpsys provides the clock gates of the multimedia data path. Its SMI
+gate has to run while the DISP power domain raises its bus protection,
+so the block carries no power domain of its own.
+---
+ .../bindings/clock/mediatek,mt6835-clock.yaml |  6 ++++-
+ .../dt-bindings/clock/mediatek,mt6835-clock.h | 22 +++++++++++++++++++
+ 2 files changed, 27 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/clock/mediatek,mt6835-clock.yaml b/Documentation/devicetree/bindings/clock/mediatek,mt6835-clock.yaml
+index 9cc122406009..79d5500a7fc2 100644
+--- a/Documentation/devicetree/bindings/clock/mediatek,mt6835-clock.yaml
++++ b/Documentation/devicetree/bindings/clock/mediatek,mt6835-clock.yaml
+@@ -22,7 +22,10 @@ description: |
+   are only reachable while the GPU's top power domain is on. mminfra_config
+   provides the clock gates of the multimedia infrastructure (the SMI common
+   and the GCE); its registers are only reachable while the MM_INFRA power
+-  domain is on.
++  domain is on. mdpsys provides the clock gates of the multimedia data path;
++  its registers are only reachable while the DISP power domain is on, but that
++  domain's bus protection needs the mdpsys SMI gate, so the block has no
++  power domain of its own.
+ 
+   The clock IDs are defined in
+   <dt-bindings/clock/mediatek,mt6835-clock.h>.
+@@ -34,6 +37,7 @@ properties:
+       - mediatek,mt6835-imp-iic-wrap-en
+       - mediatek,mt6835-imp-iic-wrap-s
+       - mediatek,mt6835-imp-iic-wrap-ws
++      - mediatek,mt6835-mdpsys
+       - mediatek,mt6835-mfgcfg
+       - mediatek,mt6835-mminfra-config
+ 
+diff --git a/include/dt-bindings/clock/mediatek,mt6835-clock.h b/include/dt-bindings/clock/mediatek,mt6835-clock.h
+index f11263ec9826..5fb26c0173b1 100644
+--- a/include/dt-bindings/clock/mediatek,mt6835-clock.h
++++ b/include/dt-bindings/clock/mediatek,mt6835-clock.h
+@@ -352,4 +352,26 @@
+ #define CLK_MMINFRA_GCE_M		1
+ #define CLK_MMINFRA_GCE_26M		2
+ 
++/* MDPSYS_CONFIG */
++#define CLK_MDP_MUTEX0			0
++#define CLK_MDP_APB_BUS			1
++#define CLK_MDP_SMI0			2
++#define CLK_MDP_RDMA0			3
++#define CLK_MDP_FG0			4
++#define CLK_MDP_HDR0			5
++#define CLK_MDP_AAL0			6
++#define CLK_MDP_RSZ0			7
++#define CLK_MDP_TDSHP0			8
++#define CLK_MDP_COLOR0			9
++#define CLK_MDP_WROT0			10
++#define CLK_MDP_FAKE_ENG0		11
++#define CLK_MDP_DLI_ASYNC0		12
++#define CLK_MDP_DLI_ASYNC1		13
++#define CLK_MDP_RSZ2			14
++#define CLK_MDP_WROT2			15
++#define CLK_MDP_FMM_IMG_DL_ASYNC0	16
++#define CLK_MDP_FMM_IMG_DL_ASYNC1	17
++#define CLK_MDP_FIMG_IMG_DL_ASYNC0	18
++#define CLK_MDP_FIMG_IMG_DL_ASYNC1	19
++
+ #endif /* _DT_BINDINGS_CLOCK_MEDIATEK_MT6835_H */
+-- 
+2.56.1
+

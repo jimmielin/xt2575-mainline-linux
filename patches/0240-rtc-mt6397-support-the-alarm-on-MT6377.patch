@@ -1,0 +1,188 @@
+From 96340c222abd08de0ac922bfa070dcdaaae0e384 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:15 -0500
+Subject: [PATCH 240/291] rtc: mt6397: support the alarm on MT6377
+
+With the RTC clocks ungated around writes, the MT6377 RTC no longer needs
+to be limited to reading and setting the time. Ungate them around every
+other write too (the alarm, the interrupt handler and the spare bytes)
+and use the alarm interrupt, which also makes the RTC a wakeup source.
+
+The platform's bootloader and fuel gauge keep their own data in the high
+bytes of the MT6377 alarm registers, and not all of those the driver
+offers as spare storage are known to be free, so no nvmem device is
+registered for this PMIC.
+---
+ drivers/rtc/rtc-mt6397.c       | 59 ++++++++++++++--------------------
+ include/linux/mfd/mt6397/rtc.h |  6 ++--
+ 2 files changed, 28 insertions(+), 37 deletions(-)
+
+diff --git a/drivers/rtc/rtc-mt6397.c b/drivers/rtc/rtc-mt6397.c
+index d07b4a4572b0..7808daf40616 100644
+--- a/drivers/rtc/rtc-mt6397.c
++++ b/drivers/rtc/rtc-mt6397.c
+@@ -92,9 +92,11 @@ static irqreturn_t mtk_rtc_irq_handler_thread(int irq, void *data)
+ 		rtc_update_irq(rtc->rtc_dev, 1, RTC_IRQF | RTC_AF);
+ 		irqen = irqsta & ~RTC_IRQ_EN_AL;
+ 		mutex_lock(&rtc->lock);
++		mtk_rtc_clk_ungate(rtc);
+ 		if (regmap_write(rtc->regmap, rtc->addr_base + RTC_IRQ_EN,
+ 				 irqen) == 0)
+ 			mtk_rtc_write_trigger(rtc);
++		mtk_rtc_clk_restore(rtc);
+ 		mutex_unlock(&rtc->lock);
+ 
+ 		return IRQ_HANDLED;
+@@ -237,6 +239,7 @@ static int mtk_rtc_set_alarm(struct device *dev, struct rtc_wkalrm *alm)
+ 	tm->tm_mon++;
+ 
+ 	mutex_lock(&rtc->lock);
++	mtk_rtc_clk_ungate(rtc);
+ 	ret = regmap_bulk_read(rtc->regmap, rtc->addr_base + RTC_AL_SEC,
+ 			       data, RTC_OFFSET_COUNT);
+ 	if (ret < 0)
+@@ -286,6 +289,7 @@ static int mtk_rtc_set_alarm(struct device *dev, struct rtc_wkalrm *alm)
+ 	 */
+ 	ret = mtk_rtc_write_trigger(rtc);
+ exit:
++	mtk_rtc_clk_restore(rtc);
+ 	mutex_unlock(&rtc->lock);
+ 	return ret;
+ }
+@@ -297,11 +301,6 @@ static const struct rtc_class_ops mtk_rtc_ops = {
+ 	.set_alarm  = mtk_rtc_set_alarm,
+ };
+ 
+-static const struct rtc_class_ops mtk_rtc_time_ops = {
+-	.read_time  = mtk_rtc_read_time,
+-	.set_time   = mtk_rtc_set_time,
+-};
+-
+ /*
+  * On SPMI PMICs the registers are 8 bits wide; each 16-bit RTC register is
+  * a low/high byte pair, read and written together in one transfer.
+@@ -397,6 +396,7 @@ static int mtk_rtc_nvram_write(void *priv, unsigned int offset, void *val,
+ 		return -EINVAL;
+ 
+ 	mutex_lock(&rtc->lock);
++	mtk_rtc_clk_ungate(rtc);
+ 
+ 	while (bytes--) {
+ 		ret = regmap_update_bits(rtc->regmap,
+@@ -415,6 +415,7 @@ static int mtk_rtc_nvram_write(void *priv, unsigned int offset, void *val,
+ 	 */
+ 	ret = mtk_rtc_write_trigger(rtc);
+ out:
++	mtk_rtc_clk_restore(rtc);
+ 	mutex_unlock(&rtc->lock);
+ 
+ 	return ret;
+@@ -450,13 +451,9 @@ static int mtk_rtc_probe(struct platform_device *pdev)
+ 	else
+ 		return -EINVAL;
+ 
+-	if (rtc->data->time_only) {
+-		rtc->irq = -ENXIO;
+-	} else {
+-		rtc->irq = platform_get_irq(pdev, 0);
+-		if (rtc->irq < 0)
+-			return rtc->irq;
+-	}
++	rtc->irq = platform_get_irq(pdev, 0);
++	if (rtc->irq < 0)
++		return rtc->irq;
+ 
+ 	if (rtc->data->spmi) {
+ 		ret = mtk_rtc_init_spmi_regmap(&pdev->dev, rtc);
+@@ -479,24 +476,18 @@ static int mtk_rtc_probe(struct platform_device *pdev)
+ 	if (IS_ERR(rtc->rtc_dev))
+ 		return PTR_ERR(rtc->rtc_dev);
+ 
+-	if (rtc->data->time_only) {
+-		rtc->rtc_dev->ops = &mtk_rtc_time_ops;
+-		clear_bit(RTC_FEATURE_ALARM, rtc->rtc_dev->features);
+-		clear_bit(RTC_FEATURE_UPDATE_INTERRUPT, rtc->rtc_dev->features);
+-	} else {
+-		ret = devm_request_threaded_irq(&pdev->dev, rtc->irq, NULL,
+-						mtk_rtc_irq_handler_thread,
+-						IRQF_ONESHOT | IRQF_TRIGGER_HIGH,
+-						"mt6397-rtc", rtc);
+-		if (ret) {
+-			dev_err(&pdev->dev, "Failed to request alarm IRQ: %d: %d\n",
+-				rtc->irq, ret);
+-			return ret;
+-		}
+-
+-		device_init_wakeup(&pdev->dev, true);
+-		rtc->rtc_dev->ops = &mtk_rtc_ops;
++	ret = devm_request_threaded_irq(&pdev->dev, rtc->irq, NULL,
++					mtk_rtc_irq_handler_thread,
++					IRQF_ONESHOT | IRQF_TRIGGER_HIGH,
++					"mt6397-rtc", rtc);
++	if (ret) {
++		dev_err(&pdev->dev, "Failed to request alarm IRQ: %d: %d\n",
++			rtc->irq, ret);
++		return ret;
+ 	}
++
++	device_init_wakeup(&pdev->dev, true);
++	rtc->rtc_dev->ops = &mtk_rtc_ops;
+ 	if (rtc->data->year_1968) {
+ 		/* 7-bit year register: 1968 to 2095 */
+ 		rtc->rtc_dev->range_min = mktime64(1968, 1, 1, 0, 0, 0);
+@@ -512,8 +503,7 @@ static int mtk_rtc_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return ret;
+ 
+-	/* The spare bytes can only be written through the full interface. */
+-	if (rtc->data->time_only)
++	if (rtc->data->no_spare)
+ 		return 0;
+ 
+ 	nvmem_cfg.priv = rtc;
+@@ -557,14 +547,15 @@ static const struct mtk_rtc_data mt6397_rtc_data = {
+ /*
+  * MT6377: the MT6358 register layout at 0x588 on SPMI, with the year
+  * counted from 1968 as the platform's bootloader keeps it. Writes need the
+- * PMIC's RTC clocks ungated around the write trigger, which is not
+- * implemented yet, so the time can only be read.
++ * PMIC's RTC clocks ungated around the write trigger. The platform's
++ * bootloader and fuel gauge keep their own data in the high bytes of the
++ * alarm registers, so none of them is offered as spare storage.
+  */
+ static const struct mtk_rtc_data mt6377_rtc_data = {
+ 	.wrtgr = RTC_WRTGR_MT6358,
+ 	.base = 0x588,
+ 	.spmi = true,
+-	.time_only = true,
++	.no_spare = true,
+ 	.year_1968 = true,
+ 	/* SCK_TOP_CKPDN_CON0_L and its set/clear registers */
+ 	.ckpdn = 0x514,
+diff --git a/include/linux/mfd/mt6397/rtc.h b/include/linux/mfd/mt6397/rtc.h
+index d45abb449c0d..eed03174f419 100644
+--- a/include/linux/mfd/mt6397/rtc.h
++++ b/include/linux/mfd/mt6397/rtc.h
+@@ -77,8 +77,8 @@
+  *             provide it as a memory resource
+  * @spmi:      the PMIC is on SPMI, with 8-bit registers: the RTC's 16-bit
+  *             registers are accessed as low/high byte pairs
+- * @time_only: only reading and setting the time are supported (no alarm,
+- *             update interrupt or spare bytes)
++ * @no_spare:  the high bytes of the alarm registers are not free for use as
++ *             spare storage, so no nvmem device is registered for them
+  * @year_1968: the year register counts from 1968, as the bootloader of
+  *             this PMIC's platforms keeps it (rather than from 1900)
+  * @ckpdn:     PMIC clock gate register (1 = gated), for PMICs whose RTC
+@@ -92,7 +92,7 @@ struct mtk_rtc_data {
+ 	u32                     wrtgr;
+ 	u32                     base;
+ 	bool                    spmi;
+-	bool                    time_only;
++	bool                    no_spare;
+ 	bool                    year_1968;
+ 	u32                     ckpdn;
+ 	u32                     ckpdn_set;
+-- 
+2.56.1
+

@@ -1,0 +1,72 @@
+From bf4720102461972df28fb9e612243f59571f1107 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:06 -0500
+Subject: [PATCH 078/291] arm64: dts: mediatek: sycamore: supply UFS VCC from
+ the MT6377 VEMC
+
+Replace the fixed stand-in with the PMIC's VEMC LDO at 3.0 V, as the bootloader leaves it. It stays always-on: the regulator driver cannot switch outputs yet, and the root filesystem lives on UFS.
+---
+ .../dts/mediatek/mt6835-lenovo-sycamore.dts   | 31 +++++++++----------
+ 1 file changed, 14 insertions(+), 17 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 3c6e7638c0ed..aac57f439bc7 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -84,19 +84,6 @@ memory@40000000 {
+ 		reg = <0 0x40000000 2 0>;
+ 	};
+ 
+-	/*
+-	 * UFS VCC is the PMIC's VEMC LDO, which the bootloader leaves on.
+-	 * Until the PMIC has a driver it is described as a fixed supply; the
+-	 * voltage is the usual one for UFS 2.x VCC, not a measurement.
+-	 */
+-	ufs_vcc: regulator-ufs-vcc {
+-		compatible = "regulator-fixed";
+-		regulator-name = "vemc";
+-		regulator-min-microvolt = <3000000>;
+-		regulator-max-microvolt = <3000000>;
+-		regulator-always-on;
+-		regulator-boot-on;
+-	};
+ };
+ 
+ /*
+@@ -170,12 +157,22 @@ pmic@4 {
+ 		#size-cells = <0>;
+ 
+ 		/*
+-		 * No outputs described yet: the driver only reads back their
+-		 * state, and outputs described without consumers would be
+-		 * switched off once the driver can do so.
++		 * Only outputs with a consumer are described: outputs described
++		 * without one would be switched off once the driver can do so.
+ 		 */
+ 		regulators {
+ 			compatible = "mediatek,mt6377-regulator";
++
++			/*
++			 * UFS VCC. Kept on: the driver cannot switch outputs
++			 * yet, and the root filesystem lives on UFS.
++			 */
++			mt6377_vemc: vemc {
++				regulator-name = "vemc";
++				regulator-min-microvolt = <3000000>;
++				regulator-max-microvolt = <3000000>;
++				regulator-always-on;
++			};
+ 		};
+ 	};
+ };
+@@ -183,6 +180,6 @@ regulators {
+ &ufshci {
+ 	/* The link comes up with one lane in each direction. */
+ 	lanes-per-direction = <1>;
+-	vcc-supply = <&ufs_vcc>;
++	vcc-supply = <&mt6377_vemc>;
+ 	status = "okay";
+ };
+-- 
+2.56.1
+

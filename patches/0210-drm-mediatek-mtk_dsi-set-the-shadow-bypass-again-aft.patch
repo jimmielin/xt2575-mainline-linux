@@ -1,0 +1,32 @@
+From de4bda41b2ac990703753392c3cc315c005b3f94 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:13 -0500
+Subject: [PATCH 210/291] drm/mediatek: mtk_dsi: set the shadow bypass again
+ after the engine reset
+
+The bypass is written before the engine reset, and the reset may clear
+it. Without the bypass every later register write stays in the shadow
+copy, which only takes effect at a start of frame that the unconfigured
+engine never reaches. Write it again after the reset.
+---
+ drivers/gpu/drm/mediatek/mtk_dsi.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/gpu/drm/mediatek/mtk_dsi.c b/drivers/gpu/drm/mediatek/mtk_dsi.c
+index 541f485adf74..be7a6603024c 100644
+--- a/drivers/gpu/drm/mediatek/mtk_dsi.c
++++ b/drivers/gpu/drm/mediatek/mtk_dsi.c
+@@ -1195,6 +1195,10 @@ static int mtk_dsi_poweron(struct mtk_dsi *dsi)
+ 		       dsi->regs + data->reg_adv[DSI_SHADOW_DEBUG]);
+ 
+ 	mtk_dsi_reset_engine(dsi);
++	/* The engine reset may clear the shadow bypass: set it again. */
++	if (data->reg_adv[DSI_SHADOW_DEBUG])
++		writel(FORCE_COMMIT | BYPASS_SHADOW,
++		       dsi->regs + data->reg_adv[DSI_SHADOW_DEBUG]);
+ 	/*
+ 	 * Start in command mode: a bootloader may leave the controller
+ 	 * streaming video, and the engine reset keeps the mode register.
+-- 
+2.56.1
+

@@ -1,0 +1,27 @@
+From 2dcf996c2759e8df3b5ec80fe18686197b72110c Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:04 -0500
+Subject: [PATCH 043/291] pmdomain: mediatek: add an EMI bus protection block
+ type
+
+MT6835 sets bus protection for its multimedia infrastructure domain in a
+register block of the EMI bus as well, so add a block type for it.
+---
+ drivers/pmdomain/mediatek/mtk-pm-domains.h | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/pmdomain/mediatek/mtk-pm-domains.h b/drivers/pmdomain/mediatek/mtk-pm-domains.h
+index 45da83e9d649..3f349e25f02f 100644
+--- a/drivers/pmdomain/mediatek/mtk-pm-domains.h
++++ b/drivers/pmdomain/mediatek/mtk-pm-domains.h
+@@ -71,6 +71,7 @@ enum scpsys_bus_prot_block {
+ 	BUS_PROT_BLOCK_CAM_SUB0,
+ 	BUS_PROT_BLOCK_IPE_SUB0,
+ 	BUS_PROT_BLOCK_VLP,
++	BUS_PROT_BLOCK_EMI,
+ 	BUS_PROT_BLOCK_COUNT,
+ };
+ 
+-- 
+2.56.1
+

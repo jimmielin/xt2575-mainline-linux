@@ -1,0 +1,28 @@
+From d38fccf65d77821e304487145b08272cec854d82 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:08 -0500
+Subject: [PATCH 103/291] arm64: configs: xt2575: enable the MT6377 efuse and
+ ADC thermal sensors
+
+---
+ arch/arm64/configs/xt2575_bringup.config | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index 6470d051de94..6b58172b549b 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -227,6 +227,10 @@ CONFIG_MFD_MT6377=y
+ CONFIG_REGULATOR_MT6377=y
+ CONFIG_IIO=y
+ CONFIG_MEDIATEK_MT6359_AUXADC=y
++# The PMIC efuse holds the temperature sensor trims; the sensors become
++# thermal zones.
++CONFIG_NVMEM_MT6377_EFUSE=y
++CONFIG_GENERIC_ADC_THERMAL=y
+ # The PMIC's battery-backed RTC sets the clock at boot.
+ CONFIG_RTC_CLASS=y
+ CONFIG_RTC_HCTOSYS=y
+-- 
+2.56.1
+

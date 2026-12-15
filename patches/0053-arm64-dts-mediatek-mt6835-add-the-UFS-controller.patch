@@ -1,0 +1,79 @@
+From 0ef0816285e3d981b2f0b94194f99f43bf032545 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:05 -0500
+Subject: [PATCH 053/291] arm64: dts: mediatek: mt6835: add the UFS controller
+
+Add the UFS host with its clocks, power domain and the UniPro, crypto and
+host controller resets in the UFS AO and PDN configuration blocks. The
+controller is UFSHCI 2.1 (IP version 0x20160706), with a single doorbell
+and no MCQ.
+---
+ arch/arm64/boot/dts/mediatek/mt6835.dtsi | 45 ++++++++++++++++++++++++
+ 1 file changed, 45 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835.dtsi b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+index 68f02a40a814..ef692e895066 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835.dtsi
++++ b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+@@ -10,6 +10,7 @@
+ #include <dt-bindings/interrupt-controller/irq.h>
+ #include <dt-bindings/phy/phy.h>
+ #include <dt-bindings/power/mediatek,mt6835-power.h>
++#include <dt-bindings/reset/ti-syscon.h>
+ 
+ / {
+ 	compatible = "mediatek,mt6835";
+@@ -558,6 +559,50 @@ i2c5: i2c@11b21000 {
+ 			status = "disabled";
+ 		};
+ 
++		ufshci: ufshci@112b0000 {
++			compatible = "mediatek,mt6835-ufshci", "mediatek,mt8183-ufshci";
++			reg = <0 0x112b0000 0 0x2300>;
++			interrupts = <GIC_SPI 393 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&topckgen CLK_TOP_U_SEL>,
++				 <&topckgen CLK_TOP_AES_UFSFDE_SEL>;
++			clock-names = "ufs", "ufs_aes";
++			freq-table-hz = <0 0>, <0 0>;
++			power-domains = <&spm MT6835_POWER_DOMAIN_UFS0_DORMANT>;
++			resets = <&ufs_ao_rst 0>, <&ufs_pdn_rst 0>, <&ufs_pdn_rst 1>;
++			reset-names = "unipro_rst", "crypto_rst", "hci_rst";
++			/* UFSHCI 2.1 controller: single doorbell only. */
++			mediatek,ufs-disable-mcq;
++			status = "disabled";
++		};
++
++		ufs_ao_cfg: syscon@112b8000 {
++			compatible = "mediatek,mt6835-ufs-ao-cfg", "syscon", "simple-mfd";
++			reg = <0 0x112b8000 0 0x1000>;
++
++			ufs_ao_rst: reset-controller {
++				compatible = "ti,syscon-reset";
++				#reset-cells = <1>;
++				/* UniPro: assert 0x48 bit 1, deassert 0x4c bit 1 */
++				ti,reset-bits = <0x48 1 0x4c 1 0 0
++						 (ASSERT_SET | DEASSERT_SET | STATUS_NONE)>;
++			};
++		};
++
++		ufs_pdn_cfg: syscon@112bb000 {
++			compatible = "mediatek,mt6835-ufs-pdn-cfg", "syscon", "simple-mfd";
++			reg = <0 0x112bb000 0 0x1000>;
++
++			ufs_pdn_rst: reset-controller {
++				compatible = "ti,syscon-reset";
++				#reset-cells = <1>;
++				/* crypto: 0x48/0x4c bit 2; host controller: bit 1 */
++				ti,reset-bits = <0x48 2 0x4c 2 0 0
++						 (ASSERT_SET | DEASSERT_SET | STATUS_NONE)>,
++						<0x48 1 0x4c 1 0 0
++						 (ASSERT_SET | DEASSERT_SET | STATUS_NONE)>;
++			};
++		};
++
+ 		imp_iic_wrap_ws: clock-controller@11b22000 {
+ 			compatible = "mediatek,mt6835-imp-iic-wrap-ws";
+ 			reg = <0 0x11b22000 0 0x1000>;
+-- 
+2.56.1
+

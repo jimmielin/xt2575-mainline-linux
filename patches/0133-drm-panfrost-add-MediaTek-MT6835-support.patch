@@ -1,0 +1,49 @@
+From 92f575bb809ec828d4618e38ffe4329bb8459c82 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:09 -0500
+Subject: [PATCH 133/291] drm/panfrost: add MediaTek MT6835 support
+
+MT6835 integrates a two-core Mali-G57 like MT8370, but its GPU clock gate sits in mfgcfg, a runtime-PM clock controller inside the GPU's top power domains (MFG0/MFG1). With MT8370's data the clock stays enabled while the GPU is runtime-suspended, so those domains, their SRAM and the GPU reference clock never power down.
+
+Use GPU_PM_RT so runtime suspend gates the clock and the top domains can follow the core domains off. System suspend runs the same runtime-suspend path through pm_runtime_force_suspend(), so GPU_PM_CLK_DIS is left out: it would drop the clock references a second time.
+---
+ drivers/gpu/drm/panfrost/panfrost_drv.c | 16 ++++++++++++++++
+ 1 file changed, 16 insertions(+)
+
+diff --git a/drivers/gpu/drm/panfrost/panfrost_drv.c b/drivers/gpu/drm/panfrost/panfrost_drv.c
+index 7c348a0bf1ee..93efde20bf97 100644
+--- a/drivers/gpu/drm/panfrost/panfrost_drv.c
++++ b/drivers/gpu/drm/panfrost/panfrost_drv.c
+@@ -966,6 +966,21 @@ static const struct panfrost_compatible mediatek_mt8192_data = {
+ 	.gpu_quirks = BIT(GPU_QUIRK_FORCE_AARCH64_PGTABLE),
+ };
+ 
++/*
++ * MT6835: the GPU clock gate lives in mfgcfg, a runtime-PM clock controller
++ * inside the GPU's top power domains. Gating the clock in runtime suspend
++ * lets those domains power down while the GPU idles. System suspend goes
++ * through the same path, so GPU_PM_CLK_DIS must not be set as well.
++ */
++static const struct panfrost_compatible mediatek_mt6835_data = {
++	.num_supplies = ARRAY_SIZE(default_supplies) - 1,
++	.supply_names = default_supplies,
++	.num_pm_domains = 2,
++	.pm_domain_names = mediatek_pm_domains,
++	.pm_features = BIT(GPU_PM_RT) | BIT(GPU_PM_VREG_OFF),
++	.gpu_quirks = BIT(GPU_QUIRK_FORCE_AARCH64_PGTABLE),
++};
++
+ static const struct panfrost_compatible mediatek_mt8370_data = {
+ 	.num_supplies = ARRAY_SIZE(default_supplies) - 1,
+ 	.supply_names = default_supplies,
+@@ -997,6 +1012,7 @@ static const struct of_device_id dt_match[] = {
+ 	{ .compatible = "mediatek,mt8183-mali", .data = &mediatek_mt8183_data },
+ 	{ .compatible = "mediatek,mt8183b-mali", .data = &mediatek_mt8183_b_data },
+ 	{ .compatible = "mediatek,mt8186-mali", .data = &mediatek_mt8186_data },
++	{ .compatible = "mediatek,mt6835-mali", .data = &mediatek_mt6835_data },
+ 	{ .compatible = "mediatek,mt8188-mali", .data = &mediatek_mt8188_data },
+ 	{ .compatible = "mediatek,mt8192-mali", .data = &mediatek_mt8192_data },
+ 	{ .compatible = "mediatek,mt8370-mali", .data = &mediatek_mt8370_data },
+-- 
+2.56.1
+

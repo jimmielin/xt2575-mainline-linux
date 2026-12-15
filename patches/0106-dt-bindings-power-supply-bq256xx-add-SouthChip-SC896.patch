@@ -1,0 +1,49 @@
+From 3d7d4ed8a1e2ffde10e83df00b4ac17bd8199e22 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:08 -0500
+Subject: [PATCH 106/291] dt-bindings: power: supply: bq256xx: add SouthChip
+ SC89601D
+
+The SouthChip SC89601D has the register layout of the TI BQ25601: its
+input current and voltage limits, charge current, precharge and
+termination current, charge voltage, watchdog, status and fault fields
+read back as the BQ25601's on a Motorola moto pad 2026. Document it
+with "ti,bq25601" as the fallback compatible.
+---
+ .../bindings/power/supply/bq256xx.yaml        | 20 +++++++++++--------
+ 1 file changed, 12 insertions(+), 8 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/power/supply/bq256xx.yaml b/Documentation/devicetree/bindings/power/supply/bq256xx.yaml
+index 8cee37b9879e..32922054e3ce 100644
+--- a/Documentation/devicetree/bindings/power/supply/bq256xx.yaml
++++ b/Documentation/devicetree/bindings/power/supply/bq256xx.yaml
+@@ -26,14 +26,18 @@ description: |
+ 
+ properties:
+   compatible:
+-    enum:
+-      - ti,bq25600
+-      - ti,bq25601
+-      - ti,bq25600d
+-      - ti,bq25601d
+-      - ti,bq25611d
+-      - ti,bq25618
+-      - ti,bq25619
++    oneOf:
++      - enum:
++          - ti,bq25600
++          - ti,bq25601
++          - ti,bq25600d
++          - ti,bq25601d
++          - ti,bq25611d
++          - ti,bq25618
++          - ti,bq25619
++      - items:
++          - const: southchip,sc89601d
++          - const: ti,bq25601
+ 
+   reg:
+     maxItems: 1
+-- 
+2.56.1
+

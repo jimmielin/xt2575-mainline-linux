@@ -1,0 +1,136 @@
+From 68cba6d95ef56e91e1e076d21ccc711482cc3163 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:07 -0500
+Subject: [PATCH 093/291] regulator: mt6377: support switching outputs and
+ setting voltages
+
+Add enable/disable and voltage selection to every output, through the
+same request bits and selection registers the state readback uses.
+VEMC writes the selection register picked by the VM_MODE strap, like
+its readback. LDO tables contain reserved selectors, so voltages are
+mapped by searching the table.
+
+Outputs without a DT node keep empty constraints and are never changed
+by the regulator core.
+---
+ drivers/regulator/mt6377-regulator.c | 62 ++++++++++++++++++++++++----
+ 1 file changed, 53 insertions(+), 9 deletions(-)
+
+diff --git a/drivers/regulator/mt6377-regulator.c b/drivers/regulator/mt6377-regulator.c
+index aeb4f6951831..b01bedd46911 100644
+--- a/drivers/regulator/mt6377-regulator.c
++++ b/drivers/regulator/mt6377-regulator.c
+@@ -10,11 +10,11 @@
+  * SRAM LDOs and about thirty further LDOs. Its registers are reached
+  * through the regmap of the parent SPMI PMIC device.
+  *
+- * Only state readback is implemented so far: voltages, from the voltage
+- * selection registers, and whether each output is enabled, from its enable
+- * request bit. Bucks and LDOs can additionally be switched by hardware
+- * (operating-mode control by the SoC's power manager), which these bits do
+- * not show.
++ * Each output is switched through its enable request bit and set through
++ * its voltage selection register. Bucks and LDOs can additionally be
++ * switched by hardware (operating-mode control by the SoC's power manager),
++ * which the request bits do not show. Operating modes, low-power modes and
++ * the per-output calibration trims are not handled.
+  */
+ 
+ #include <linux/err.h>
+@@ -166,11 +166,12 @@ static const unsigned int mt6377_volt_table15[] = {
+ 
+ /*
+  * VEMC has two voltage selection registers next to each other; a hardware
+- * strap, read back in VM_MODE, decides which one is in use.
++ * strap, read back in VM_MODE, decides which one is in use. Returns the
++ * address of the live one.
+  */
+-static int mt6377_vemc_get_voltage_sel(struct regulator_dev *rdev)
++static int mt6377_vemc_vsel_reg(struct regulator_dev *rdev, unsigned int *reg)
+ {
+-	unsigned int mode, sel;
++	unsigned int mode;
+ 	int ret;
+ 
+ 	ret = regmap_read(rdev->regmap, MT6377_VM_MODE_ADDR, &mode);
+@@ -181,33 +182,76 @@ static int mt6377_vemc_get_voltage_sel(struct regulator_dev *rdev)
+ 		return -EINVAL;
+ 	}
+ 
+-	ret = regmap_read(rdev->regmap, rdev->desc->vsel_reg + mode, &sel);
++	*reg = rdev->desc->vsel_reg + mode;
++	return 0;
++}
++
++static int mt6377_vemc_get_voltage_sel(struct regulator_dev *rdev)
++{
++	unsigned int reg, sel;
++	int ret;
++
++	ret = mt6377_vemc_vsel_reg(rdev, &reg);
++	if (ret)
++		return ret;
++
++	ret = regmap_read(rdev->regmap, reg, &sel);
+ 	if (ret)
+ 		return ret;
+ 
+ 	return (sel & rdev->desc->vsel_mask) >> (ffs(rdev->desc->vsel_mask) - 1);
+ }
+ 
++static int mt6377_vemc_set_voltage_sel(struct regulator_dev *rdev,
++				       unsigned int sel)
++{
++	unsigned int reg;
++	int ret;
++
++	ret = mt6377_vemc_vsel_reg(rdev, &reg);
++	if (ret)
++		return ret;
++
++	sel <<= ffs(rdev->desc->vsel_mask) - 1;
++	return regmap_update_bits(rdev->regmap, reg, rdev->desc->vsel_mask, sel);
++}
++
+ static const struct regulator_ops mt6377_range_ops = {
+ 	.list_voltage = regulator_list_voltage_linear_range,
++	.map_voltage = regulator_map_voltage_linear_range,
+ 	.get_voltage_sel = regulator_get_voltage_sel_regmap,
++	.set_voltage_sel = regulator_set_voltage_sel_regmap,
++	.set_voltage_time_sel = regulator_set_voltage_time_sel,
++	.enable = regulator_enable_regmap,
++	.disable = regulator_disable_regmap,
+ 	.is_enabled = regulator_is_enabled_regmap,
+ };
+ 
++/* LDO tables contain reserved (0 uV) selectors, so they are searched. */
+ static const struct regulator_ops mt6377_table_ops = {
+ 	.list_voltage = regulator_list_voltage_table,
++	.map_voltage = regulator_map_voltage_iterate,
+ 	.get_voltage_sel = regulator_get_voltage_sel_regmap,
++	.set_voltage_sel = regulator_set_voltage_sel_regmap,
++	.enable = regulator_enable_regmap,
++	.disable = regulator_disable_regmap,
+ 	.is_enabled = regulator_is_enabled_regmap,
+ };
+ 
+ static const struct regulator_ops mt6377_vemc_ops = {
+ 	.list_voltage = regulator_list_voltage_table,
++	.map_voltage = regulator_map_voltage_iterate,
+ 	.get_voltage_sel = mt6377_vemc_get_voltage_sel,
++	.set_voltage_sel = mt6377_vemc_set_voltage_sel,
++	.enable = regulator_enable_regmap,
++	.disable = regulator_disable_regmap,
+ 	.is_enabled = regulator_is_enabled_regmap,
+ };
+ 
+ static const struct regulator_ops mt6377_fixed_ops = {
+ 	.list_voltage = regulator_list_voltage_linear,
++	.enable = regulator_enable_regmap,
++	.disable = regulator_disable_regmap,
+ 	.is_enabled = regulator_is_enabled_regmap,
+ };
+ 
+-- 
+2.56.1
+

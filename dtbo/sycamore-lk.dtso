@@ -20,12 +20,39 @@
  * "emiisu", looked up as /soc/<name> and then /<name>, and halts if any of
  * them is missing. It only adds properties, so empty nodes are enough. They
  * sit at the root without a compatible so that nothing binds to them.
+ *
+ * LK adds its own memory carve-outs as children of /reserved-memory and
+ * fills in /chosen, and the placeholder overlay in the dtbo partition
+ * targets /chosen, so both nodes must exist even when the device tree
+ * itself needs neither.
+ *
+ * Lenovo's LK checks the device's sales region before a normal boot and
+ * powers the tablet off when /product_region is missing. With a charger
+ * attached it restarts into its charging mode instead, which skips the
+ * check, so the failure only shows when booting on battery. The values are
+ * the ones the stock DT carries on this unit; other hardware
+ * variants may carry different ones.
  */
 
 /dts-v1/;
 /plugin/;
 
 &{/} {
+	chosen {
+	};
+
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+	};
+
+	product_region {
+		country = "TMO";
+		province = "TMO";
+		city = "TMO";
+	};
+
 	emicen {
 	};
 

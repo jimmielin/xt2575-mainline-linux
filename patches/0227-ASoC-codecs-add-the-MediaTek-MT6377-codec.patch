@@ -1,0 +1,2836 @@
+From a0763f8eaf7009e0b226e2fdd9cd723f5bc8cae3 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:14 -0500
+Subject: [PATCH 227/291] ASoC: codecs: add the MediaTek MT6377 codec
+
+The MT6377 codec is the MT6359 analog design behind 8-bit registers: each
+16-bit MT6359 register is split over two bytes at the same base. The
+driver follows mt6359.c, with the power sequences of the MediaTek vendor
+driver, and keeps the mixer control names of the stock Android HAL.
+
+Playback covers the DAC, headphone (with its de-pop ramps), receiver and
+line outputs; capture covers the left and right ADCs and PGAs with three
+analog inputs, micbias 0 and 1 and the DMIC uplinks. The shared DACs and
+the decoder clock are reference counted so that the outputs can run at
+the same time. The MTKAIF protocol and phase calibration helpers match
+the MT6359 ones used by the MediaTek machine drivers.
+
+Jack detection, headphone impedance detection and the DC trim are left
+for later.
+---
+ sound/soc/codecs/Kconfig  |    9 +
+ sound/soc/codecs/Makefile |    2 +
+ sound/soc/codecs/mt6377.c | 2359 +++++++++++++++++++++++++++++++++++++
+ sound/soc/codecs/mt6377.h |  387 ++++++
+ 4 files changed, 2757 insertions(+)
+ create mode 100644 sound/soc/codecs/mt6377.c
+ create mode 100644 sound/soc/codecs/mt6377.h
+
+diff --git a/sound/soc/codecs/Kconfig b/sound/soc/codecs/Kconfig
+index ba59dabeeccd..ec5589888904 100644
+--- a/sound/soc/codecs/Kconfig
++++ b/sound/soc/codecs/Kconfig
+@@ -171,6 +171,7 @@ config SND_SOC_ALL_CODECS
+ 	imply SND_SOC_MT6357
+ 	imply SND_SOC_MT6358
+ 	imply SND_SOC_MT6359
++	imply SND_SOC_MT6377
+ 	imply SND_SOC_MT6660
+ 	imply SND_SOC_NAU8315
+ 	imply SND_SOC_NAU8325
+@@ -2900,6 +2901,14 @@ config SND_SOC_MT6359_ACCDET
+ 	  for ASoC codec soc-jack detection mechanism.
+ 	  Select N if you don't have jack on board.
+ 
++config SND_SOC_MT6377
++	tristate "MediaTek MT6377 Codec"
++	depends on MFD_MT6377 || COMPILE_TEST
++	help
++	  Enable support for the audio codec of the MediaTek MT6377 PMIC,
++	  used with MT6835 SoCs. It provides headphone, receiver and
++	  line-out outputs and analog and digital microphone inputs.
++
+ config SND_SOC_MT6660
+ 	tristate "Mediatek MT6660 Speaker Amplifier"
+ 	depends on I2C
+diff --git a/sound/soc/codecs/Makefile b/sound/soc/codecs/Makefile
+index 3826f9e4fce8..4d86f9704bf5 100644
+--- a/sound/soc/codecs/Makefile
++++ b/sound/soc/codecs/Makefile
+@@ -196,6 +196,7 @@ snd-soc-mt6357-y := mt6357.o
+ snd-soc-mt6358-y := mt6358.o
+ snd-soc-mt6359-y := mt6359.o
+ snd-soc-mt6359-accdet-y := mt6359-accdet.o
++snd-soc-mt6377-y := mt6377.o
+ snd-soc-mt6660-y := mt6660.o
+ snd-soc-nau8315-y := nau8315.o
+ snd-soc-nau8325-y := nau8325.o
+@@ -639,6 +640,7 @@ obj-$(CONFIG_SND_SOC_MT6357)	+= snd-soc-mt6357.o
+ obj-$(CONFIG_SND_SOC_MT6358)	+= snd-soc-mt6358.o
+ obj-$(CONFIG_SND_SOC_MT6359)	+= snd-soc-mt6359.o
+ obj-$(CONFIG_SND_SOC_MT6359_ACCDET) += mt6359-accdet.o
++obj-$(CONFIG_SND_SOC_MT6377)	+= snd-soc-mt6377.o
+ obj-$(CONFIG_SND_SOC_MT6660)	+= snd-soc-mt6660.o
+ obj-$(CONFIG_SND_SOC_NAU8315)   += snd-soc-nau8315.o
+ obj-$(CONFIG_SND_SOC_NAU8325)   += snd-soc-nau8325.o
+diff --git a/sound/soc/codecs/mt6377.c b/sound/soc/codecs/mt6377.c
+new file mode 100644
+index 000000000000..c00b56254654
+--- /dev/null
++++ b/sound/soc/codecs/mt6377.c
+@@ -0,0 +1,2359 @@
++// SPDX-License-Identifier: GPL-2.0
++//
++// MediaTek MT6377 PMIC audio codec driver
++//
++// The audio block of the MT6377 PMIC has a stereo DAC feeding headphone,
++// receiver (handset) and line-out drivers, two microphone preamplifiers
++// with their ADCs, two microphone bias generators and a digital microphone
++// interface. Audio samples travel to and from the SoC's audio front end
++// over the MediaTek MTKAIF serial link.
++//
++// Based on the MT6359 codec driver and on MediaTek's MT6377 codec driver,
++// Copyright (c) 2020-2022 MediaTek Inc.
++
++#include <linux/delay.h>
++#include <linux/err.h>
++#include <linux/minmax.h>
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/regmap.h>
++#include <linux/regulator/consumer.h>
++#include <sound/soc.h>
++#include <sound/tlv.h>
++
++#include "mt6377.h"
++
++/* Cached output and preamplifier gains */
++enum {
++	MT6377_GAIN_HPL,
++	MT6377_GAIN_HPR,
++	MT6377_GAIN_LOL,
++	MT6377_GAIN_LOR,
++	MT6377_GAIN_HS,
++	MT6377_GAIN_PGA_L,
++	MT6377_GAIN_PGA_R,
++	MT6377_GAIN_NUM,
++};
++
++/* Analog outputs, which share the DACs and the zero-crossing detector */
++enum {
++	MT6377_OUT_HP,
++	MT6377_OUT_RCV,
++	MT6377_OUT_LO,
++};
++
++/* DAC channels */
++#define MT6377_DACL		BIT(0)
++#define MT6377_DACR		BIT(1)
++
++/* Microphone types, as in the devicetree binding */
++enum {
++	MIC_TYPE_IDLE = 0,
++	MIC_TYPE_ACC,
++	MIC_TYPE_DMIC,
++	MIC_TYPE_DCC,
++	MIC_TYPE_DCC_ECM_DIFF,
++	MIC_TYPE_DCC_ECM_SINGLE,
++};
++
++#define MT6377_NUM_MICS		3
++
++/* Items of the "HPL Mux" and "HPR Mux" controls */
++enum {
++	HP_MUX_OPEN = 0,
++	HP_MUX_HPSPK,
++	HP_MUX_HP,
++	HP_MUX_TEST_MODE,
++	HP_MUX_HP_IMPEDANCE,
++	HP_MUX_HP_DUALSPK,
++};
++
++/* Supply widget power-up order; power-down runs in reverse */
++enum {
++	SUPPLY_SEQ_VAUD28,
++	SUPPLY_SEQ_AUD_GLB,
++	SUPPLY_SEQ_DL_GPIO,
++	SUPPLY_SEQ_UL_GPIO,
++	SUPPLY_SEQ_CLKSQ,
++	SUPPLY_SEQ_ADC_CLKGEN,
++	SUPPLY_SEQ_TOP_CK,
++	SUPPLY_SEQ_TOP_CK_LAST,
++	SUPPLY_SEQ_DCC_CLK,
++	SUPPLY_SEQ_MIC_BIAS,
++	SUPPLY_SEQ_DMIC,
++	SUPPLY_SEQ_AUD_TOP,
++	SUPPLY_SEQ_AUD_TOP_LAST,
++	SUPPLY_SEQ_DL_SDM_FIFO_CLK,
++	SUPPLY_SEQ_DL_SDM,
++	SUPPLY_SEQ_DL_NCP,
++	SUPPLY_SEQ_AFE,
++	SUPPLY_SEQ_DL_SRC,
++	SUPPLY_SEQ_DL_ESD_RESIST,
++	SUPPLY_SEQ_HP_MUTE,
++	SUPPLY_SEQ_DL_LDO_VA33REFGEN,
++	SUPPLY_SEQ_DL_LCLDO_REMOTE_SENSE,
++	SUPPLY_SEQ_DL_HCLDO_REMOTE_SENSE,
++	SUPPLY_SEQ_DL_LCLDO,
++	SUPPLY_SEQ_DL_HCLDO,
++	SUPPLY_SEQ_DL_NV,
++	SUPPLY_SEQ_DL_IBIST,
++	SUPPLY_SEQ_UL_PGA,
++	SUPPLY_SEQ_UL_ADC,
++	SUPPLY_SEQ_UL_MTKAIF,
++	SUPPLY_SEQ_UL_SRC_DMIC,
++	SUPPLY_SEQ_UL_SRC,
++};
++
++struct mt6377_priv {
++	struct device *dev;
++	struct regmap *regmap;
++	struct regulator *vaud28;
++	unsigned int ana_gain[MT6377_GAIN_NUM];
++	unsigned int mic_type[MT6377_NUM_MICS];
++	u32 dmic_one_wire_mode;
++	int mtkaif_protocol;
++	/* VAUD28 is enabled for MTKAIF calibration */
++	bool calibration_supply;
++	/* powered "HPL Mux"/"HPR Mux" widgets, which share one sequence */
++	unsigned int hp_users;
++	/* "HPL/HPR Mux" item the running headphone sequence was started for */
++	unsigned int hp_mode;
++	/* running analog outputs, BIT(MT6377_OUT_*) */
++	unsigned int outputs;
++	/* users of the left and right DAC channels */
++	unsigned int dac_users[2];
++};
++
++static bool mt6377_is_dcc(unsigned int mic_type)
++{
++	return mic_type == MIC_TYPE_DCC ||
++	       mic_type == MIC_TYPE_DCC_ECM_DIFF ||
++	       mic_type == MIC_TYPE_DCC_ECM_SINGLE;
++}
++
++static void mt6377_set_gpio_smt(struct mt6377_priv *priv)
++{
++	/* Schmitt trigger inputs on the audio interface pads */
++	regmap_update_bits(priv->regmap, MT6377_SMT_CON1, 0xff, 0x70);
++	regmap_update_bits(priv->regmap, MT6377_SMT_CON2, 0xff, 0x1f);
++}
++
++static void mt6377_set_gpio_driving(struct mt6377_priv *priv)
++{
++	/* 4 mA drive strength on the audio interface pads */
++	regmap_update_bits(priv->regmap, MT6377_DRV_CON4, 0xff, 0x88);
++	regmap_update_bits(priv->regmap, MT6377_DRV_CON5, 0xff, 0x08);
++	regmap_update_bits(priv->regmap, MT6377_DRV_CON6, 0xff, 0x88);
++	regmap_update_bits(priv->regmap, MT6377_DRV_CON7, 0xff, 0x88);
++	regmap_update_bits(priv->regmap, MT6377_DRV_CON8, 0xff, 0x08);
++}
++
++static void mt6377_set_playback_gpio(struct mt6377_priv *priv)
++{
++	/* MOSI clock, sync and data pads to their audio function */
++	regmap_write(priv->regmap, MT6377_GPIO_MODE4_CLR, 0x77);
++	regmap_write(priv->regmap, MT6377_GPIO_MODE4_SET, 0x11);
++	regmap_write(priv->regmap, MT6377_GPIO_MODE5_CLR, 0x77);
++	regmap_write(priv->regmap, MT6377_GPIO_MODE5_SET, 0x11);
++}
++
++static void mt6377_reset_playback_gpio(struct mt6377_priv *priv)
++{
++	/*
++	 * Return the MOSI data pads, which double as bootstrap pins, to GPIO
++	 * inputs. The MOSI clock and sync pads stay in their audio function:
++	 * MTKAIF protocol 2 also uses them for capture.
++	 */
++	regmap_write(priv->regmap, MT6377_GPIO_MODE4_CLR, 0x70);
++	regmap_write(priv->regmap, MT6377_GPIO_MODE5_CLR, 0x07);
++	regmap_update_bits(priv->regmap, MT6377_GPIO_DIR1, GENMASK(2, 1), 0);
++}
++
++static void mt6377_set_capture_gpio(struct mt6377_priv *priv)
++{
++	/* MISO clock and data pads to their audio function */
++	regmap_write(priv->regmap, MT6377_GPIO_MODE7_CLR, 0x77);
++	regmap_write(priv->regmap, MT6377_GPIO_MODE7_SET, 0x11);
++}
++
++static void mt6377_reset_capture_gpio(struct mt6377_priv *priv)
++{
++	/*
++	 * Return the MISO pads to GPIO inputs: the MISO clock would otherwise
++	 * keep toggling at 26 MHz during playback, wasting power, and the
++	 * MISO data pad is a bootstrap pin.
++	 */
++	regmap_write(priv->regmap, MT6377_GPIO_MODE7_CLR, 0x77);
++	regmap_update_bits(priv->regmap, MT6377_GPIO_DIR1, GENMASK(7, 6), 0);
++}
++
++static void mt6377_set_clksq(struct mt6377_priv *priv, bool enable)
++{
++	/* the 26 MHz clock squarer feeding the whole audio block */
++	regmap_update_bits(priv->regmap, MT6377_AUDENC_ANA_CON12,
++			   RG_CLKSQ_EN, enable ? RG_CLKSQ_EN : 0);
++}
++
++static void mt6377_set_aud_global_bias(struct mt6377_priv *priv, bool enable)
++{
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON24,
++			   RG_AUDGLB_PWRDN, enable ? 0 : RG_AUDGLB_PWRDN);
++}
++
++static void mt6377_set_topck(struct mt6377_priv *priv, bool enable)
++{
++	unsigned int mask = BIT(RG_AUDNCP_CK_PDN_SFT) |
++			    BIT(RG_ZCD13M_CK_PDN_SFT) |
++			    BIT(RG_AUDIF_CK_PDN_SFT) |
++			    BIT(RG_AUD_CK_PDN_SFT);
++
++	regmap_update_bits(priv->regmap, MT6377_AUD_TOP_CKPDN_CON0,
++			   mask, enable ? 0 : mask);
++}
++
++static void mt6377_set_decoder_clk(struct mt6377_priv *priv, bool enable)
++{
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON24,
++			   RG_RSTB_DECODER, enable ? RG_RSTB_DECODER : 0);
++}
++
++static void mt6377_mtkaif_tx_enable(struct mt6377_priv *priv)
++{
++	unsigned int cfg0 = 0, cfg1 = 0;
++	unsigned int pad = RG_AUD_PAD_TOP_TX_FIFO_RSP_1;
++
++	if (priv->mtkaif_protocol != MT6377_MTKAIF_PROTOCOL_1) {
++		cfg0 = RG_MTKAIF_TXIF_PROTOCOL2;
++		cfg1 = RG_ADDA6_MTKAIF_TXIF_PROTOCOL2;
++	}
++
++	/* MTKAIF TX format */
++	regmap_write(priv->regmap, MT6377_AFE_ADDA_MTKAIF_CFG0, cfg0);
++	regmap_write(priv->regmap, MT6377_AFE_ADDA_MTKAIF_CFG1, cfg1);
++
++	/* Select the clock protocol before enabling the pad TX FIFOs */
++	if (priv->mtkaif_protocol == MT6377_MTKAIF_PROTOCOL_2_CLK_P2) {
++		pad |= RG_AUD_PAD_TOP_MTKAIF_CLK_PROTOCOL2;
++		regmap_write(priv->regmap, MT6377_AFE_AUD_PAD_TOP, pad);
++	}
++	regmap_write(priv->regmap, MT6377_AFE_AUD_PAD_TOP,
++		     pad | RG_AUD_PAD_TOP_TX_FIFO_ON);
++}
++
++static void mt6377_mtkaif_tx_disable(struct mt6377_priv *priv)
++{
++	regmap_write(priv->regmap, MT6377_AFE_AUD_PAD_TOP,
++		     RG_AUD_PAD_TOP_TX_FIFO_RSP_1);
++}
++
++/**
++ * mt6377_set_mtkaif_protocol() - select the MTKAIF protocol
++ * @cmpnt: the MT6377 codec component
++ * @mtkaif_protocol: one of MT6377_MTKAIF_PROTOCOL_*
++ *
++ * Must match the protocol the SoC's audio front end uses. Takes effect the
++ * next time the uplink is powered up or calibrated.
++ */
++void mt6377_set_mtkaif_protocol(struct snd_soc_component *cmpnt,
++				int mtkaif_protocol)
++{
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	priv->mtkaif_protocol = mtkaif_protocol;
++}
++EXPORT_SYMBOL_GPL(mt6377_set_mtkaif_protocol);
++
++/**
++ * mt6377_mtkaif_calibration_enable() - prepare MTKAIF phase calibration
++ * @cmpnt: the MT6377 codec component
++ *
++ * Powers the audio interface and loops the received MOSI data back to the
++ * MISO pins, so that the SoC can measure the MISO delay for each phase set
++ * with mt6377_set_mtkaif_calibration_phase(). Undo it with
++ * mt6377_mtkaif_calibration_disable().
++ */
++void mt6377_mtkaif_calibration_enable(struct snd_soc_component *cmpnt)
++{
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++	int ret;
++
++	ret = regulator_enable(priv->vaud28);
++	if (ret)
++		dev_err(priv->dev, "cannot enable vaud28: %d\n", ret);
++	priv->calibration_supply = !ret;
++
++	mt6377_set_playback_gpio(priv);
++	mt6377_set_capture_gpio(priv);
++	mt6377_mtkaif_tx_enable(priv);
++
++	mt6377_set_aud_global_bias(priv, true);
++	mt6377_set_clksq(priv, true);
++	mt6377_set_topck(priv, true);
++
++	regmap_update_bits(priv->regmap, MT6377_AUDIO_DIG_CFG0,
++			   RG_AUD_PAD_TOP_DAT_MISO_LOOPBACK,
++			   RG_AUD_PAD_TOP_DAT_MISO_LOOPBACK);
++	regmap_update_bits(priv->regmap, MT6377_AUDIO_DIG_CFG1,
++			   RG_AUD_PAD_TOP_DAT_MISO_LOOPBACK,
++			   RG_AUD_PAD_TOP_DAT_MISO_LOOPBACK);
++	regmap_update_bits(priv->regmap, MT6377_AUDIO_DIG_CFG2,
++			   RG_AUD_PAD_TOP_DAT_MISO_LOOPBACK,
++			   RG_AUD_PAD_TOP_DAT_MISO_LOOPBACK);
++}
++EXPORT_SYMBOL_GPL(mt6377_mtkaif_calibration_enable);
++
++/**
++ * mt6377_mtkaif_calibration_disable() - finish MTKAIF phase calibration
++ * @cmpnt: the MT6377 codec component
++ *
++ * Undoes mt6377_mtkaif_calibration_enable(); the chosen phases are kept.
++ */
++void mt6377_mtkaif_calibration_disable(struct snd_soc_component *cmpnt)
++{
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	regmap_update_bits(priv->regmap, MT6377_AUDIO_DIG_CFG0,
++			   RG_AUD_PAD_TOP_DAT_MISO_LOOPBACK, 0);
++	regmap_update_bits(priv->regmap, MT6377_AUDIO_DIG_CFG1,
++			   RG_AUD_PAD_TOP_DAT_MISO_LOOPBACK, 0);
++	regmap_update_bits(priv->regmap, MT6377_AUDIO_DIG_CFG2,
++			   RG_AUD_PAD_TOP_DAT_MISO_LOOPBACK, 0);
++
++	mt6377_set_topck(priv, false);
++	mt6377_set_clksq(priv, false);
++	mt6377_set_aud_global_bias(priv, false);
++
++	mt6377_mtkaif_tx_disable(priv);
++	mt6377_reset_playback_gpio(priv);
++	mt6377_reset_capture_gpio(priv);
++
++	if (priv->calibration_supply)
++		regulator_disable(priv->vaud28);
++	priv->calibration_supply = false;
++}
++EXPORT_SYMBOL_GPL(mt6377_mtkaif_calibration_disable);
++
++/**
++ * mt6377_set_mtkaif_calibration_phase() - set the MISO clock phases
++ * @cmpnt: the MT6377 codec component
++ * @phase_1: phase for MISO0
++ * @phase_2: phase for MISO1
++ * @phase_3: phase for MISO2
++ */
++void mt6377_set_mtkaif_calibration_phase(struct snd_soc_component *cmpnt,
++					 int phase_1, int phase_2, int phase_3)
++{
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	regmap_update_bits(priv->regmap, MT6377_AUDIO_DIG_CFG0,
++			   RG_AUD_PAD_TOP_PHASE_MODE_MASK_SFT, phase_1);
++	regmap_update_bits(priv->regmap, MT6377_AUDIO_DIG_CFG1,
++			   RG_AUD_PAD_TOP_PHASE_MODE_MASK_SFT, phase_2);
++	regmap_update_bits(priv->regmap, MT6377_AUDIO_DIG_CFG2,
++			   RG_AUD_PAD_TOP_PHASE_MODE_MASK_SFT, phase_3);
++}
++EXPORT_SYMBOL_GPL(mt6377_set_mtkaif_calibration_phase);
++
++/*
++ * The zero-crossing detector makes the output gain changes in small steps
++ * at zero crossings of the signal, to avoid audible clicks. It watches one
++ * output at a time; it follows the headphone, then the receiver, then the
++ * line-out driver, and is off when none of them runs.
++ */
++static void mt6377_zcd_update(struct mt6377_priv *priv)
++{
++	unsigned int sel;
++
++	if (!priv->outputs) {
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON20,
++				   RG_AUDZCDMUXSEL_MASK_SFT,
++				   ZCD_MUX_SEL_OFF << RG_AUDZCDMUXSEL_SFT);
++		regmap_write(priv->regmap, MT6377_ZCD_CON0, 0);
++		return;
++	}
++
++	if (priv->outputs & BIT(MT6377_OUT_HP))
++		sel = ZCD_MUX_SEL_HP;
++	else if (priv->outputs & BIT(MT6377_OUT_RCV))
++		sel = ZCD_MUX_SEL_HS;
++	else
++		sel = ZCD_MUX_SEL_LO;
++
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON20,
++			   RG_AUDZCDMUXSEL_MASK_SFT, sel << RG_AUDZCDMUXSEL_SFT);
++	/* 30 ms timeout when no zero crossing comes, smallest gain step */
++	regmap_update_bits(priv->regmap, MT6377_ZCD_CON0,
++			   RG_AUDZCDTIMEOUTMODESEL |
++			   RG_AUDZCDGAINSTEPSIZE_MASK_SFT |
++			   RG_AUDZCDGAINSTEPTIME_MASK_SFT,
++			   0x5 << RG_AUDZCDGAINSTEPTIME_SFT);
++	regmap_update_bits(priv->regmap, MT6377_ZCD_CON0,
++			   RG_AUDZCDENABLE, RG_AUDZCDENABLE);
++}
++
++static void mt6377_output_start(struct mt6377_priv *priv, unsigned int out)
++{
++	priv->outputs |= BIT(out);
++	mt6377_zcd_update(priv);
++}
++
++static void mt6377_output_stop(struct mt6377_priv *priv, unsigned int out)
++{
++	priv->outputs &= ~BIT(out);
++	mt6377_zcd_update(priv);
++}
++
++/*
++ * The DAC channels are shared by the outputs: the headphone uses both, the
++ * receiver the left one and the line-out the right one. A channel is
++ * powered while it has users, and the decoder clock and the DAC low-noise
++ * mode while any channel has.
++ */
++static void mt6377_dac_enable(struct mt6377_priv *priv, unsigned int chans)
++{
++	if (!priv->dac_users[0] && !priv->dac_users[1])
++		mt6377_set_decoder_clk(priv, true);
++
++	if ((chans & MT6377_DACL) && !priv->dac_users[0]++)
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON0,
++				   RG_AUDDACL_PWRUP, RG_AUDDACL_PWRUP);
++	if ((chans & MT6377_DACR) && !priv->dac_users[1]++)
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON0,
++				   RG_AUDDACR_PWRUP, RG_AUDDACR_PWRUP);
++
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON16,
++			   RG_AUDDAC_LOW_NOISE, RG_AUDDAC_LOW_NOISE);
++}
++
++static void mt6377_dac_disable(struct mt6377_priv *priv, unsigned int chans)
++{
++	if ((chans & MT6377_DACL) && !--priv->dac_users[0])
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON0,
++				   RG_AUDDACL_PWRUP, 0);
++	if ((chans & MT6377_DACR) && !--priv->dac_users[1])
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON0,
++				   RG_AUDDACR_PWRUP, 0);
++
++	if (!priv->dac_users[0] && !priv->dac_users[1]) {
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON16,
++				   RG_AUDDAC_LOW_NOISE, 0);
++		mt6377_set_decoder_clk(priv, false);
++	}
++}
++
++/* Output stage bias: ZCD at 4 uA, the HP, HS and LO stages at 5 uA */
++static void mt6377_set_output_ibias(struct mt6377_priv *priv)
++{
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON23,
++		     IBIAS_ZCD_4UA << IBIAS_ZCD_SFT |
++		     IBIAS_5UA << IBIAS_LO_SFT |
++		     IBIAS_5UA << IBIAS_HS_SFT |
++		     IBIAS_5UA << IBIAS_HP_SFT);
++}
++
++/*
++ * The receiver and line-out drivers run with the common-mode feedback
++ * loops idle, the CMFB resistor bulk in AC mode and the default
++ * compensation capacitor. The loops belong to the headphone driver, so
++ * leave them alone while it runs.
++ */
++static void mt6377_reset_cmfb(struct mt6377_priv *priv)
++{
++	if (!(priv->outputs & BIT(MT6377_OUT_HP)))
++		regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON17, 0);
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON18, 0);
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON19, 0);
++}
++
++static void hp_main_output_ramp(struct mt6377_priv *priv, bool up)
++{
++	int i, stage;
++
++	/* Enable/reduce the HPL/R main output stages step by step */
++	for (i = 0; i <= 7; i++) {
++		stage = up ? i : 7 - i;
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON3,
++				   RG_HPOUTSTGCTRL_MASK_SFT,
++				   stage << RG_HPLOUTSTGCTRL_SFT |
++				   stage << RG_HPROUTSTGCTRL_SFT);
++		usleep_range(100, 120);
++	}
++}
++
++static void hp_aux_feedback_loop_gain_ramp(struct mt6377_priv *priv, bool up)
++{
++	int i, stage;
++
++	/* Increase/reduce the HP aux feedback loop gain step by step */
++	for (i = 0; i <= 0xf; i++) {
++		stage = up ? i : 0xf - i;
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON17,
++				   HP_AUX_FB_GAIN_MASK_SFT,
++				   stage << HP_AUX_FB_GAIN_SFT);
++		usleep_range(100, 120);
++	}
++}
++
++/*
++ * Ramp the headphone gains in 1 dB steps between -10 dB, where the
++ * headphone driver powers up and down, and the gains set by the user.
++ */
++static void hp_volume_ramp(struct mt6377_priv *priv, bool up)
++{
++	unsigned int gain_l = priv->ana_gain[MT6377_GAIN_HPL];
++	unsigned int gain_r = priv->ana_gain[MT6377_GAIN_HPR];
++	unsigned int loudest = min(gain_l, gain_r);
++	unsigned int i, idx;
++
++	for (i = 0; i < DL_GAIN_N_10DB - loudest; i++) {
++		idx = up ? DL_GAIN_N_10DB - 1 - i : loudest + 1 + i;
++		regmap_write(priv->regmap, MT6377_ZCD_CON3, max(idx, gain_l));
++		regmap_write(priv->regmap, MT6377_ZCD_CON4, max(idx, gain_r));
++		usleep_range(100, 150);
++	}
++}
++
++static void hp_pull_down(struct mt6377_priv *priv, bool enable)
++{
++	/* Pull HPL/R down to AVSS28_AUD, and let the outputs settle */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON5,
++			   RG_HPPSHORT2VCM, enable ? RG_HPPSHORT2VCM : 0);
++	usleep_range(800, 1200);
++}
++
++/*
++ * Bring up the headphone driver: start on the aux output stage with its
++ * feedback loop closed, then hand over to the main output stage step by
++ * step, so that the outputs move without a pop.
++ */
++static void mt6377_hp_driver_on(struct mt6377_priv *priv)
++{
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON21,
++			   DRBIAS_HP_MASK_SFT, DRBIAS_6UA << DRBIAS_HP_SFT);
++	mt6377_set_output_ibias(priv);
++
++	/* Set HPP/N STB enhance circuits */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON4, 0x33);
++	/* Enable HP aux output stage */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON2, 0x0c);
++	/* Enable HP aux feedback loop */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON2, 0x3c);
++	/* Enable HP aux CMFB loop */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON17, HP_CMFB_AUX);
++	/* Enable HP driver bias circuits */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON0,
++			   RG_AUDHP_PWRUP_MASK_SFT, RG_AUDHP_PWRUP_IBIAS);
++	/* Enable HP driver core circuits */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON0,
++			   RG_AUDHP_PWRUP_MASK_SFT, RG_AUDHP_PWRUP_ALL);
++	/* Short HP main output to HP aux output stage */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON2, 0xfc);
++	/* Enable HP main CMFB loop */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON17,
++		     HP_CMFB_AUX | HP_CMFB_MAIN);
++	/* Disable HP aux CMFB loop */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON17, HP_CMFB_MAIN);
++	/* CMFB resistor bulk in AC mode, default HS/LO compensation cap */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON18, 0);
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON19, 0);
++	/* Enable HP main output stage */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON2, 0xff);
++	hp_main_output_ramp(priv, true);
++	hp_aux_feedback_loop_gain_ramp(priv, true);
++	/* Disable HP aux feedback loop */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON2, 0xcf);
++
++	hp_volume_ramp(priv, true);
++
++	/* Disable HP aux output stage */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON2, 0xc3);
++	/* Unshort HP main output to HP aux output stage */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON2, 0x03);
++}
++
++/* The reverse of mt6377_hp_driver_on() */
++static void mt6377_hp_driver_off(struct mt6377_priv *priv)
++{
++	/* Short HP main output to HP aux output stage */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON2, 0xc3);
++	/* Enable HP aux output stage */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON2, 0xcf);
++
++	hp_volume_ramp(priv, false);
++
++	/* Set HP aux feedback loop gain to max */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON17,
++		     HP_AUX_FB_GAIN_MASK_SFT | HP_CMFB_MAIN);
++	/* Enable HP aux feedback loop */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON2, 0xff);
++	hp_aux_feedback_loop_gain_ramp(priv, false);
++	hp_main_output_ramp(priv, false);
++	/* Disable HP main output stage */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON2,
++			   RG_AUDHPOUTPWRUP_MASK_SFT, 0);
++	/* Enable HP aux CMFB loop */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON17,
++			   HP_CMFB_MASK_SFT, HP_CMFB_AUX | HP_CMFB_MAIN);
++	/* Disable HP main CMFB loop */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON17,
++			   HP_CMFB_MASK_SFT, HP_CMFB_AUX);
++	/* Unshort HP main output to HP aux output stage */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON2,
++			   RG_HPSHORT2HPAUX_EN_MASK_SFT, 0);
++	/* Disable HP driver core circuits */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON0,
++			   RG_AUDHP_PWRUP_CORE_MASK_SFT, 0);
++	/* Disable HP driver bias circuits */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON0,
++			   RG_AUDHP_PWRUP_MASK_SFT, 0);
++	/* Disable HP aux CMFB loop */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON17, 0);
++	/* Open HP aux feedback loop */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON2,
++			   RG_HPAUXFBRSW_EN_MASK_SFT, 0);
++	/* Disable HP aux output stage */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON2,
++			   RG_AUDHPOUTAUXPWRUP_MASK_SFT, 0);
++}
++
++/* "Audio Playback" and "LoudSPK Playback" */
++static void mt6377_hp_enable(struct mt6377_priv *priv, bool spk)
++{
++	hp_pull_down(priv, true);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON8,
++			   RG_HPCMFB_RSTB, RG_HPCMFB_RSTB);
++	mt6377_output_start(priv, MT6377_OUT_HP);
++
++	/* Disable headphone short-circuit protection, inputs open */
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON1,
++		     RG_AUDHPLSCDISABLE | RG_AUDHPRSCDISABLE);
++
++	mt6377_hp_driver_on(priv);
++	usleep_range(100, 120);
++
++	if (spk) {
++		/*
++		 * For an external speaker amplifier on the headphone
++		 * outputs, HPL is fed through the line-out buffer.
++		 */
++		regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++			     RG_AUDLOLSCDISABLE);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON22,
++				   DRBIAS_LO_MASK_SFT,
++				   DRBIAS_6UA << DRBIAS_LO_SFT);
++		regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON13,
++			     RG_LOOUTPUTSTBENH);
++		regmap_write(priv->regmap, MT6377_ZCD_CON1,
++			     priv->ana_gain[MT6377_GAIN_LOL]);
++		regmap_write(priv->regmap, MT6377_ZCD_CON2,
++			     priv->ana_gain[MT6377_GAIN_LOR]);
++		/* Enable LO driver bias, then core circuits */
++		regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++			     RG_AUDLOLSCDISABLE | RG_AUDLOLPWRUP_IBIAS);
++		regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++			     RG_AUDLOLSCDISABLE | RG_AUDLOLPWRUP_IBIAS |
++			     RG_AUDLOLPWRUP);
++	}
++
++	mt6377_dac_enable(priv, MT6377_DACL | MT6377_DACR);
++	usleep_range(100, 120);
++
++	if (spk) {
++		/* LOL from DACL, HPL from LOL */
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++				   RG_AUDLOLMUXINPUTSEL_MASK_SFT,
++				   LO_MUX_SEL_DACL << RG_AUDLOLMUXINPUTSEL_SFT);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON1,
++				   RG_AUDHPLMUXINPUTSEL_MASK_SFT,
++				   HP_MUX_SEL_LOL << RG_AUDHPLMUXINPUTSEL_SFT);
++	} else {
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON1,
++				   RG_AUDHPLMUXINPUTSEL_MASK_SFT,
++				   HP_MUX_SEL_DAC << RG_AUDHPLMUXINPUTSEL_SFT);
++	}
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON1,
++			   RG_AUDHPRMUXINPUTSEL_MASK_SFT,
++			   HP_MUX_SEL_DAC << RG_AUDHPRMUXINPUTSEL_SFT);
++
++	hp_pull_down(priv, false);
++}
++
++static void mt6377_hp_disable(struct mt6377_priv *priv, bool spk)
++{
++	hp_pull_down(priv, true);
++
++	if (spk) {
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++				   RG_AUDLOLMUXINPUTSEL_MASK_SFT, 0);
++		/* Disable LO driver bias, then core circuits */
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++				   RG_AUDLOLPWRUP_IBIAS, 0);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++				   RG_AUDLOLPWRUP, 0);
++		regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON18, 0);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON13,
++				   RG_LOOUTPUTSTBENH, 0);
++		regmap_write(priv->regmap, MT6377_ZCD_CON1, DL_GAIN_N_40DB);
++		regmap_write(priv->regmap, MT6377_ZCD_CON2, DL_GAIN_N_40DB);
++	}
++
++	/* HPL/HPR inputs open */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON1,
++			   RG_AUDHPMUXINPUTSEL_MASK_SFT, 0);
++
++	mt6377_dac_disable(priv, MT6377_DACL | MT6377_DACR);
++
++	mt6377_hp_driver_off(priv);
++
++	mt6377_output_stop(priv, MT6377_OUT_HP);
++	regmap_write(priv->regmap, MT6377_ZCD_CON3, DL_GAIN_N_40DB);
++	regmap_write(priv->regmap, MT6377_ZCD_CON4, DL_GAIN_N_40DB);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON8,
++			   RG_HPCMFB_RSTB, 0);
++	hp_pull_down(priv, false);
++}
++
++/*
++ * "Loud DualSPK Playback": external speaker amplifiers on both headphone
++ * outputs, HPL fed from DACL through the handset buffer and HPR from DACR
++ * through the line-out buffer.
++ */
++static void mt6377_hp_dual_spk_enable(struct mt6377_priv *priv)
++{
++	hp_pull_down(priv, true);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON8,
++			   RG_HPCMFB_RSTB, RG_HPCMFB_RSTB);
++	mt6377_output_start(priv, MT6377_OUT_HP);
++
++	/* Disable headphone short-circuit protection */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON1,
++			   RG_AUDHPLSCDISABLE | RG_AUDHPRSCDISABLE,
++			   RG_AUDHPLSCDISABLE | RG_AUDHPRSCDISABLE);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON21,
++			   DRBIAS_HS_MASK_SFT, DRBIAS_6UA << DRBIAS_HS_SFT);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON22,
++			   DRBIAS_LO_MASK_SFT, DRBIAS_6UA << DRBIAS_LO_SFT);
++
++	mt6377_hp_driver_on(priv);
++
++	/* Line-out buffer */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++			   RG_AUDLOLSCDISABLE, RG_AUDLOLSCDISABLE);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON13,
++			   RG_LOOUTPUTSTBENH, RG_LOOUTPUTSTBENH);
++	regmap_write(priv->regmap, MT6377_ZCD_CON1,
++		     priv->ana_gain[MT6377_GAIN_LOL]);
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++		     RG_AUDLOLSCDISABLE | RG_AUDLOLPWRUP_IBIAS);
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++		     RG_AUDLOLSCDISABLE | RG_AUDLOLPWRUP_IBIAS | RG_AUDLOLPWRUP);
++
++	/* Handset buffer */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++			   RG_AUDHSSCDISABLE | RG_HSOUTPUTSTBENH,
++			   RG_AUDHSSCDISABLE | RG_HSOUTPUTSTBENH);
++	regmap_write(priv->regmap, MT6377_ZCD_CON5,
++		     priv->ana_gain[MT6377_GAIN_HS]);
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++		     RG_HSOUTPUTSTBENH | RG_AUDHSSCDISABLE |
++		     RG_AUDHSPWRUP_IBIAS);
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++		     RG_HSOUTPUTSTBENH | RG_AUDHSSCDISABLE |
++		     RG_AUDHSPWRUP_IBIAS | RG_AUDHSPWRUP);
++	usleep_range(100, 150);
++
++	mt6377_dac_enable(priv, MT6377_DACL | MT6377_DACR);
++	usleep_range(100, 150);
++
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++			   RG_AUDHSMUXINPUTSEL_MASK_SFT,
++			   HS_MUX_SEL_DACL << RG_AUDHSMUXINPUTSEL_SFT);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++			   RG_AUDLOLMUXINPUTSEL_MASK_SFT,
++			   LO_MUX_SEL_DACR << RG_AUDLOLMUXINPUTSEL_SFT);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON1,
++			   RG_AUDHPMUXINPUTSEL_MASK_SFT,
++			   HP_MUX_SEL_HS << RG_AUDHPLMUXINPUTSEL_SFT |
++			   HP_MUX_SEL_LOL << RG_AUDHPRMUXINPUTSEL_SFT);
++
++	hp_pull_down(priv, false);
++}
++
++static void mt6377_hp_dual_spk_disable(struct mt6377_priv *priv)
++{
++	hp_pull_down(priv, true);
++
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON1,
++			   RG_AUDHPMUXINPUTSEL_MASK_SFT, 0);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++			   RG_AUDHSMUXINPUTSEL_MASK_SFT, 0);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++			   RG_AUDLOLMUXINPUTSEL_MASK_SFT, 0);
++
++	mt6377_dac_disable(priv, MT6377_DACL | MT6377_DACR);
++
++	/* Line-out buffer: bias, then core off */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++			   RG_AUDLOLPWRUP_IBIAS, 0);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++			   RG_AUDLOLPWRUP, 0);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON13,
++			   RG_LOOUTPUTSTBENH, 0);
++	regmap_write(priv->regmap, MT6377_ZCD_CON1, DL_GAIN_N_40DB);
++	regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON18, 0);
++
++	/* Handset buffer: bias, then core off */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++			   RG_AUDHSPWRUP_IBIAS, 0);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++			   RG_AUDHSPWRUP, 0);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++			   RG_HSOUTPUTSTBENH, 0);
++	regmap_write(priv->regmap, MT6377_ZCD_CON5, DL_GAIN_N_40DB);
++
++	mt6377_hp_driver_off(priv);
++
++	regmap_write(priv->regmap, MT6377_ZCD_CON3, DL_GAIN_N_40DB);
++	regmap_write(priv->regmap, MT6377_ZCD_CON4, DL_GAIN_N_40DB);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON8,
++			   RG_HPCMFB_RSTB, 0);
++	mt6377_output_stop(priv, MT6377_OUT_HP);
++	hp_pull_down(priv, false);
++}
++
++static int mt_hp_event(struct snd_soc_dapm_widget *w,
++		       struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++	unsigned int mux = snd_soc_dapm_kcontrol_get_value(w->kcontrols[0]);
++
++	switch (event) {
++	case SND_SOC_DAPM_PRE_PMU:
++		/* The first of "HPL Mux" and "HPR Mux" starts both channels */
++		if (priv->hp_users++)
++			break;
++
++		priv->hp_mode = mux;
++		if (mux == HP_MUX_HP || mux == HP_MUX_HPSPK)
++			mt6377_hp_enable(priv, mux == HP_MUX_HPSPK);
++		else if (mux == HP_MUX_HP_DUALSPK)
++			mt6377_hp_dual_spk_enable(priv);
++		break;
++	case SND_SOC_DAPM_PRE_PMD:
++		if (--priv->hp_users)
++			break;
++
++		if (priv->hp_mode == HP_MUX_HP || priv->hp_mode == HP_MUX_HPSPK)
++			mt6377_hp_disable(priv, priv->hp_mode == HP_MUX_HPSPK);
++		else if (priv->hp_mode == HP_MUX_HP_DUALSPK)
++			mt6377_hp_dual_spk_disable(priv);
++		break;
++	default:
++		break;
++	}
++
++	return 0;
++}
++
++static int mt_rcv_event(struct snd_soc_dapm_widget *w,
++			struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	switch (event) {
++	case SND_SOC_DAPM_PRE_PMU:
++		/* Disable handset short-circuit protection */
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++				   RG_AUDHSSCDISABLE, RG_AUDHSSCDISABLE);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON21,
++				   DRBIAS_HS_MASK_SFT,
++				   DRBIAS_6UA << DRBIAS_HS_SFT);
++		mt6377_set_output_ibias(priv);
++
++		/* Set HS STB enhance circuits */
++		regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++			     RG_HSOUTPUTSTBENH | RG_AUDHSSCDISABLE);
++		mt6377_reset_cmfb(priv);
++		/* Enable HS driver bias, then core circuits */
++		regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++			     RG_HSOUTPUTSTBENH | RG_AUDHSSCDISABLE |
++			     RG_AUDHSPWRUP_IBIAS);
++		regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++			     RG_HSOUTPUTSTBENH | RG_AUDHSSCDISABLE |
++			     RG_AUDHSPWRUP_IBIAS | RG_AUDHSPWRUP);
++
++		regmap_write(priv->regmap, MT6377_ZCD_CON5,
++			     priv->ana_gain[MT6377_GAIN_HS]);
++
++		mt6377_dac_enable(priv, MT6377_DACL);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++				   RG_AUDHSMUXINPUTSEL_MASK_SFT,
++				   HS_MUX_SEL_DACL << RG_AUDHSMUXINPUTSEL_SFT);
++		mt6377_output_start(priv, MT6377_OUT_RCV);
++		break;
++	case SND_SOC_DAPM_PRE_PMD:
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++				   RG_AUDHSMUXINPUTSEL_MASK_SFT, 0);
++		mt6377_dac_disable(priv, MT6377_DACL);
++
++		regmap_write(priv->regmap, MT6377_ZCD_CON5, DL_GAIN_N_40DB);
++
++		/* Disable HS driver core, then bias circuits */
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++				   RG_AUDHSPWRUP, 0);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++				   RG_AUDHSPWRUP_IBIAS, 0);
++		mt6377_output_stop(priv, MT6377_OUT_RCV);
++		break;
++	default:
++		break;
++	}
++
++	return 0;
++}
++
++static int mt_lo_event(struct snd_soc_dapm_widget *w,
++		       struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	switch (event) {
++	case SND_SOC_DAPM_PRE_PMU:
++		/* Disable line-out short-circuit protection */
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++				   RG_AUDLOLSCDISABLE, RG_AUDLOLSCDISABLE);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON22,
++				   DRBIAS_LO_MASK_SFT,
++				   DRBIAS_6UA << DRBIAS_LO_SFT);
++		mt6377_set_output_ibias(priv);
++
++		/* Set LO STB enhance circuits */
++		regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON13,
++			     RG_LOOUTPUTSTBENH);
++		mt6377_reset_cmfb(priv);
++		/* Enable LO driver bias, then core circuits */
++		regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++			     RG_AUDLOLSCDISABLE | RG_AUDLOLPWRUP_IBIAS);
++		regmap_write(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++			     RG_AUDLOLSCDISABLE | RG_AUDLOLPWRUP_IBIAS |
++			     RG_AUDLOLPWRUP);
++
++		regmap_write(priv->regmap, MT6377_ZCD_CON1,
++			     priv->ana_gain[MT6377_GAIN_LOL]);
++		regmap_write(priv->regmap, MT6377_ZCD_CON2,
++			     priv->ana_gain[MT6377_GAIN_LOR]);
++
++		mt6377_dac_enable(priv, MT6377_DACR);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++				   RG_AUDLOLMUXINPUTSEL_MASK_SFT,
++				   LO_MUX_SEL_DACR << RG_AUDLOLMUXINPUTSEL_SFT);
++		mt6377_output_start(priv, MT6377_OUT_LO);
++		break;
++	case SND_SOC_DAPM_PRE_PMD:
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++				   RG_AUDLOLMUXINPUTSEL_MASK_SFT, 0);
++		mt6377_dac_disable(priv, MT6377_DACR);
++
++		regmap_write(priv->regmap, MT6377_ZCD_CON1, DL_GAIN_N_40DB);
++		regmap_write(priv->regmap, MT6377_ZCD_CON2, DL_GAIN_N_40DB);
++
++		/* Disable LO driver core, then bias circuits */
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++				   RG_AUDLOLPWRUP, 0);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++				   RG_AUDLOLPWRUP_IBIAS, 0);
++		mt6377_output_stop(priv, MT6377_OUT_LO);
++		break;
++	default:
++		break;
++	}
++
++	return 0;
++}
++
++/*
++ * VAUD28 is switched by this widget rather than a DAPM regulator supply,
++ * so that MTKAIF calibration can share the regulator handle.
++ */
++static int mt_vaud28_event(struct snd_soc_dapm_widget *w,
++			   struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	switch (event) {
++	case SND_SOC_DAPM_PRE_PMU:
++		return regulator_enable(priv->vaud28);
++	case SND_SOC_DAPM_POST_PMD:
++		return regulator_disable(priv->vaud28);
++	default:
++		return 0;
++	}
++}
++
++static int mt_delay_250_event(struct snd_soc_dapm_widget *w,
++			      struct snd_kcontrol *kcontrol, int event)
++{
++	/* the clocks and the AFE need 250 us to settle */
++	usleep_range(250, 270);
++	return 0;
++}
++
++static int mt_delay_100_event(struct snd_soc_dapm_widget *w,
++			      struct snd_kcontrol *kcontrol, int event)
++{
++	/* the -1.2 V NV regulator needs 100 us to settle */
++	usleep_range(100, 120);
++	return 0;
++}
++
++static int mt_dl_gpio_event(struct snd_soc_dapm_widget *w,
++			    struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	if (event == SND_SOC_DAPM_PRE_PMU)
++		mt6377_set_playback_gpio(priv);
++	else
++		mt6377_reset_playback_gpio(priv);
++
++	return 0;
++}
++
++static int mt_ul_gpio_event(struct snd_soc_dapm_widget *w,
++			    struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	if (event == SND_SOC_DAPM_PRE_PMU)
++		mt6377_set_capture_gpio(priv);
++	else
++		mt6377_reset_capture_gpio(priv);
++
++	return 0;
++}
++
++static int mt_sdm_event(struct snd_soc_dapm_widget *w,
++			struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++	/* AFUNC_AUD_CON4 bit 1, the FIFO clock, is the SDM_FIFO_CLK widget */
++	unsigned int mask = 0xff & ~CCI_AFIFO_CLK_PWDB_MASK_SFT;
++
++	switch (event) {
++	case SND_SOC_DAPM_PRE_PMU:
++		/* SDM audio FIFO clock power on */
++		regmap_update_bits(priv->regmap, MT6377_AFUNC_AUD_CON4,
++				   mask, 0x06);
++		/* Scrambler clock on */
++		regmap_write(priv->regmap, MT6377_AFUNC_AUD_CON1, 0xcb);
++		regmap_write(priv->regmap, MT6377_AFUNC_AUD_CON0, 0xa1);
++		/* SDM power on */
++		regmap_update_bits(priv->regmap, MT6377_AFUNC_AUD_CON4,
++				   mask, 0x03);
++		/* SDM FIFO enable */
++		regmap_update_bits(priv->regmap, MT6377_AFUNC_AUD_CON4,
++				   mask, 0x0b);
++		break;
++	case SND_SOC_DAPM_POST_PMD:
++		/* SDM and scrambler off */
++		regmap_update_bits(priv->regmap, MT6377_AFUNC_AUD_CON4,
++				   mask, 0);
++		regmap_write(priv->regmap, MT6377_AFUNC_AUD_CON1, 0xcb);
++		regmap_write(priv->regmap, MT6377_AFUNC_AUD_CON0, 0xa0);
++		break;
++	default:
++		break;
++	}
++
++	return 0;
++}
++
++static int mt_ncp_event(struct snd_soc_dapm_widget *w,
++			struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	/* The negative charge pump supplying the output drivers */
++	switch (event) {
++	case SND_SOC_DAPM_PRE_PMU:
++		/* Turn on the charge pump clock divider */
++		regmap_update_bits(priv->regmap, MT6377_AUDNCP_CLKDIV_CON1,
++				   RG_DIVCKS_ON, RG_DIVCKS_ON);
++		/* Charge pump clock at 26 MHz / 43 = 604 kHz */
++		regmap_write(priv->regmap, MT6377_AUDNCP_CLKDIV_CON2, 0x2c);
++		/* Load the new divider */
++		regmap_update_bits(priv->regmap, MT6377_AUDNCP_CLKDIV_CON0,
++				   RG_DIVCKS_CHG, RG_DIVCKS_CHG);
++		/* Default soft start time: 100 us */
++		regmap_update_bits(priv->regmap, MT6377_AUDNCP_CLKDIV_CON4,
++				   RG_DIVCKS_PWD_NCP_ST_SEL_MASK_SFT, 0x3);
++		/* Enable the charge pump */
++		regmap_update_bits(priv->regmap, MT6377_AUDNCP_CLKDIV_CON3,
++				   RG_DIVCKS_PWD_NCP, 0);
++		usleep_range(250, 270);
++		break;
++	case SND_SOC_DAPM_POST_PMD:
++		regmap_update_bits(priv->regmap, MT6377_AUDNCP_CLKDIV_CON3,
++				   RG_DIVCKS_PWD_NCP, RG_DIVCKS_PWD_NCP);
++		regmap_update_bits(priv->regmap, MT6377_AUDNCP_CLKDIV_CON1,
++				   RG_DIVCKS_ON, 0);
++		break;
++	default:
++		break;
++	}
++
++	return 0;
++}
++
++static int mt_esd_resist_event(struct snd_soc_dapm_widget *w,
++			       struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	switch (event) {
++	case SND_SOC_DAPM_PRE_PMU:
++		/* Reduce ESD resistance of AU_REFN */
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON5,
++				   RG_AUDREFN_DERES_EN, RG_AUDREFN_DERES_EN);
++		usleep_range(250, 270);
++		break;
++	case SND_SOC_DAPM_POST_PMD:
++		/* Increase ESD resistance of AU_REFN */
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON5,
++				   RG_AUDREFN_DERES_EN, 0);
++		break;
++	default:
++		break;
++	}
++
++	return 0;
++}
++
++static int mt_hp_mute_event(struct snd_soc_dapm_widget *w,
++			    struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++	unsigned int gain;
++
++	/* -10 dB while the headphone driver powers up, mute when off */
++	gain = event == SND_SOC_DAPM_PRE_PMU ? DL_GAIN_N_10DB : DL_GAIN_N_40DB;
++	regmap_write(priv->regmap, MT6377_ZCD_CON3, gain);
++	regmap_write(priv->regmap, MT6377_ZCD_CON4, gain);
++
++	return 0;
++}
++
++static int mt_sgen_event(struct snd_soc_dapm_widget *w,
++			 struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	/* Sine generator on both DAC channels */
++	regmap_update_bits(priv->regmap, MT6377_AFE_SGEN_CFG0,
++			   SGEN_SDM_MUTE_MASK_SFT, 0);
++	regmap_write(priv->regmap, MT6377_AFE_SGEN_CFG1, 0x01);
++	regmap_write(priv->regmap, MT6377_AFE_SGEN_CFG2, 0x00);
++
++	return 0;
++}
++
++static int mt_mtkaif_tx_event(struct snd_soc_dapm_widget *w,
++			      struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	switch (event) {
++	case SND_SOC_DAPM_PRE_PMU:
++		mt6377_mtkaif_tx_enable(priv);
++		break;
++	case SND_SOC_DAPM_POST_PMD:
++		mt6377_mtkaif_tx_disable(priv);
++		break;
++	default:
++		break;
++	}
++
++	return 0;
++}
++
++static int mt_adc_clk_gen_event(struct snd_soc_dapm_widget *w,
++				struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	switch (event) {
++	case SND_SOC_DAPM_POST_PMU:
++		/* Release the encoder reset */
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON24,
++				   RG_RSTB_ENCODER, RG_RSTB_ENCODER);
++		/* ADC clock from the 13 MHz clock generator */
++		regmap_update_bits(priv->regmap, MT6377_AUDENC_ANA_CON6,
++				   RG_AUDADCCLKSOURCE_MASK_SFT |
++				   RG_AUDADCCLKSEL, 0);
++		/* Encoder 1.8 V LDO with remote sense, and its reference */
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON26,
++				   RG_LCLDO_ENC_EN, RG_LCLDO_ENC_EN);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON26,
++				   RG_LCLDO_ENC_REMOTE_SENSE,
++				   RG_LCLDO_ENC_REMOTE_SENSE);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON26,
++				   RG_VA28REFGEN_EN, RG_VA28REFGEN_EN);
++		break;
++	case SND_SOC_DAPM_PRE_PMD:
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON26,
++				   RG_LCLDO_ENC_REMOTE_SENSE | RG_VA28REFGEN_EN,
++				   0);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON26,
++				   RG_LCLDO_ENC_EN, 0);
++		regmap_update_bits(priv->regmap, MT6377_AUDENC_ANA_CON6,
++				   RG_AUDADCCLKSOURCE_MASK_SFT |
++				   RG_AUDADCCLKSEL, 0);
++		regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON24,
++				   RG_RSTB_ENCODER, 0);
++		break;
++	default:
++		break;
++	}
++
++	return 0;
++}
++
++static int mt_dcc_clk_event(struct snd_soc_dapm_widget *w,
++			    struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	/* 50 kHz clock for the DC-coupled preamplifiers, from 26 MHz */
++	switch (event) {
++	case SND_SOC_DAPM_PRE_PMU:
++		regmap_write(priv->regmap, MT6377_AFE_DCCLK_CFG1, 0x03);
++		/* Divider loaded while the generator is powered down */
++		regmap_update_bits(priv->regmap, MT6377_AFE_DCCLK_CFG0,
++				   DCCLK_CFG0_MASK, 0x22);
++		regmap_update_bits(priv->regmap, MT6377_AFE_DCCLK_CFG0,
++				   DCCLK_CFG0_MASK, 0x20);
++		regmap_update_bits(priv->regmap, MT6377_AFE_DCCLK_CFG0,
++				   DCCLK_CFG0_MASK, 0x21);
++		/* Bypass the resynchronizer */
++		regmap_write(priv->regmap, MT6377_AFE_DCCLK_CFG2, 0x10);
++		break;
++	case SND_SOC_DAPM_POST_PMD:
++		regmap_update_bits(priv->regmap, MT6377_AFE_DCCLK_CFG0,
++				   DCCLK_CFG0_MASK, 0x20);
++		regmap_update_bits(priv->regmap, MT6377_AFE_DCCLK_CFG0,
++				   DCCLK_CFG0_MASK, 0x22);
++		break;
++	default:
++		break;
++	}
++
++	return 0;
++}
++
++static unsigned int mt6377_micbias_dcsw(unsigned int mic_type)
++{
++	switch (mic_type) {
++	case MIC_TYPE_DCC_ECM_DIFF:
++		return MICBIAS_DCSW_ECM_DIFF;
++	case MIC_TYPE_DCC_ECM_SINGLE:
++		return MICBIAS_DCSW_ECM_SINGLE;
++	default:
++		return 0;
++	}
++}
++
++/* Micbias 0 serves AIN0 and AIN2 */
++static int mt_mic_bias_0_event(struct snd_soc_dapm_widget *w,
++			       struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	switch (event) {
++	case SND_SOC_DAPM_PRE_PMU:
++		/* Connect electret microphones through the DC switches */
++		regmap_write(priv->regmap, MT6377_AUDENC_ANA_CON18,
++			     mt6377_micbias_dcsw(priv->mic_type[0]) <<
++			     RG_AUDMICBIAS0DCSW0_SFT |
++			     mt6377_micbias_dcsw(priv->mic_type[2]) <<
++			     RG_AUDMICBIAS0DCSW2_SFT);
++		/* 1.9 V, normal power */
++		regmap_update_bits(priv->regmap, MT6377_AUDENC_ANA_CON17,
++				   RG_AUDMICBIAS0VREF_MASK_SFT |
++				   RG_AUDMICBIAS0LOWPEN,
++				   MIC_BIAS_1P9 << RG_AUDMICBIAS0VREF_SFT);
++		break;
++	case SND_SOC_DAPM_POST_PMD:
++		regmap_write(priv->regmap, MT6377_AUDENC_ANA_CON17, 0);
++		regmap_write(priv->regmap, MT6377_AUDENC_ANA_CON18, 0);
++		break;
++	default:
++		break;
++	}
++
++	return 0;
++}
++
++/* Micbias 1 serves AIN1 */
++static int mt_mic_bias_1_event(struct snd_soc_dapm_widget *w,
++			       struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	/* Connect a single-ended electret microphone through the DC switch */
++	regmap_write(priv->regmap, MT6377_AUDENC_ANA_CON20,
++		     priv->mic_type[1] == MIC_TYPE_DCC_ECM_SINGLE ?
++		     RG_AUDMICBIAS1DCSW1PEN : 0);
++	/* Normal power */
++	regmap_update_bits(priv->regmap, MT6377_AUDENC_ANA_CON19,
++			   RG_AUDMICBIAS1LOWPEN, 0);
++
++	return 0;
++}
++
++static void mt6377_ul_src_dmic(struct mt6377_priv *priv, int event,
++			       unsigned int con0, unsigned int con1)
++{
++	switch (event) {
++	case SND_SOC_DAPM_PRE_PMU:
++		regmap_write(priv->regmap, con0,
++			     priv->dmic_one_wire_mode ? DMIC_ONE_WIRE :
++			     DMIC_TWO_WIRE);
++		/* 3.25 MHz DMIC clock, no loopback */
++		regmap_update_bits(priv->regmap, con1, UL_SRC_DMIC_CFG_MASK, 0);
++		break;
++	case SND_SOC_DAPM_POST_PMD:
++		regmap_write(priv->regmap, con0, 0);
++		break;
++	default:
++		break;
++	}
++}
++
++static int mt_ul_src_dmic_event(struct snd_soc_dapm_widget *w,
++				struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	mt6377_ul_src_dmic(priv, event, MT6377_AFE_UL_SRC_CON0,
++			   MT6377_AFE_UL_SRC_CON1);
++	return 0;
++}
++
++static int mt_ul_src_34_dmic_event(struct snd_soc_dapm_widget *w,
++				   struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	mt6377_ul_src_dmic(priv, event, MT6377_AFE_ADDA6_L_SRC_CON0,
++			   MT6377_AFE_ADDA6_UL_SRC_CON1);
++	return 0;
++}
++
++static int mt6377_adc_event(struct mt6377_priv *priv, unsigned int rctune_reg,
++			    unsigned int adc_reg, unsigned int pga_reg)
++{
++	unsigned int rctune;
++
++	usleep_range(500, 520);
++
++	/*
++	 * The ADC calibrates its RC time constant when it powers up. A
++	 * result at either end of the range means that the calibration
++	 * failed; power the ADC up again to redo it.
++	 */
++	regmap_read(priv->regmap, rctune_reg, &rctune);
++	rctune &= RG_AUDRCTUNE_MASK;
++	if (rctune == 0 || rctune == RG_AUDRCTUNE_MASK) {
++		regmap_update_bits(priv->regmap, adc_reg, RG_AUDADCPWRUP, 0);
++		regmap_update_bits(priv->regmap, adc_reg, RG_AUDADCPWRUP,
++				   RG_AUDADCPWRUP);
++	}
++	usleep_range(500, 520);
++
++	/* Preamplifier DC precharge off */
++	regmap_update_bits(priv->regmap, pga_reg, RG_AUDPREAMPDCPRECHARGE, 0);
++
++	return 0;
++}
++
++static int mt_adc_l_event(struct snd_soc_dapm_widget *w,
++			  struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	return mt6377_adc_event(priv, MT6377_AUDENC_ANA_CON10,
++				MT6377_AUDENC_ANA_CON1, MT6377_AUDENC_ANA_CON0);
++}
++
++static int mt_adc_r_event(struct snd_soc_dapm_widget *w,
++			  struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	return mt6377_adc_event(priv, MT6377_AUDENC_ANA_CON11,
++				MT6377_AUDENC_ANA_CON3, MT6377_AUDENC_ANA_CON2);
++}
++
++static void mt6377_pga_event(struct mt6377_priv *priv, int event,
++			     unsigned int pga_reg, unsigned int gain_reg,
++			     unsigned int gain)
++{
++	unsigned int sel, mic_type = MIC_TYPE_IDLE;
++
++	/* Preamplifier inputs 1 to 3 are AIN0 to AIN2 */
++	regmap_read(priv->regmap, pga_reg, &sel);
++	sel = (sel & RG_AUDPREAMPINPUTSEL_MASK_SFT) >> RG_AUDPREAMPINPUTSEL_SFT;
++	if (sel)
++		mic_type = priv->mic_type[sel - 1];
++
++	switch (event) {
++	case SND_SOC_DAPM_PRE_PMU:
++		/* DC coupling and DC precharge for DC-coupled microphones */
++		if (mt6377_is_dcc(mic_type))
++			regmap_update_bits(priv->regmap, pga_reg,
++					   RG_AUDPREAMPDCCEN |
++					   RG_AUDPREAMPDCPRECHARGE,
++					   RG_AUDPREAMPDCCEN |
++					   RG_AUDPREAMPDCPRECHARGE);
++		break;
++	case SND_SOC_DAPM_POST_PMU:
++		regmap_update_bits(priv->regmap, gain_reg,
++				   RG_AUDPREAMPGAIN_MASK_SFT,
++				   gain << RG_AUDPREAMPGAIN_SFT);
++		usleep_range(1000, 1050);
++		break;
++	case SND_SOC_DAPM_POST_PMD:
++		regmap_update_bits(priv->regmap, pga_reg, RG_AUDPREAMPDCCEN, 0);
++		break;
++	default:
++		break;
++	}
++}
++
++static int mt_pga_l_event(struct snd_soc_dapm_widget *w,
++			  struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	mt6377_pga_event(priv, event, MT6377_AUDENC_ANA_CON0,
++			 MT6377_AUDENC_ANA_CON1,
++			 priv->ana_gain[MT6377_GAIN_PGA_L]);
++	return 0;
++}
++
++static int mt_pga_r_event(struct snd_soc_dapm_widget *w,
++			  struct snd_kcontrol *kcontrol, int event)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(w->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	mt6377_pga_event(priv, event, MT6377_AUDENC_ANA_CON2,
++			 MT6377_AUDENC_ANA_CON3,
++			 priv->ana_gain[MT6377_GAIN_PGA_R]);
++	return 0;
++}
++
++static int mt_dcc_clk_connect(struct snd_soc_dapm_widget *source,
++			      struct snd_soc_dapm_widget *sink)
++{
++	struct snd_soc_component *cmpnt = snd_soc_dapm_to_component(sink->dapm);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++	int i;
++
++	for (i = 0; i < MT6377_NUM_MICS; i++)
++		if (mt6377_is_dcc(priv->mic_type[i]))
++			return 1;
++
++	return 0;
++}
++
++/* Muxes */
++
++static const char * const lo_in_mux_map[] = {
++	"Open", "Playback_L_DAC", "Playback", "Test Mode",
++};
++
++static SOC_ENUM_SINGLE_DECL(lo_in_mux_map_enum, SND_SOC_NOPM, 0,
++			    lo_in_mux_map);
++
++static const struct snd_kcontrol_new lo_in_mux_control =
++	SOC_DAPM_ENUM("LO Select", lo_in_mux_map_enum);
++
++static const char * const hp_in_mux_map[] = {
++	[HP_MUX_OPEN] = "Open",
++	[HP_MUX_HPSPK] = "LoudSPK Playback",
++	[HP_MUX_HP] = "Audio Playback",
++	[HP_MUX_TEST_MODE] = "Test Mode",
++	[HP_MUX_HP_IMPEDANCE] = "HP Impedance",
++	[HP_MUX_HP_DUALSPK] = "Loud DualSPK Playback",
++};
++
++static SOC_ENUM_SINGLE_DECL(hp_in_mux_map_enum, SND_SOC_NOPM, 0,
++			    hp_in_mux_map);
++
++static const struct snd_kcontrol_new hpl_in_mux_control =
++	SOC_DAPM_ENUM("HPL Select", hp_in_mux_map_enum);
++
++static const struct snd_kcontrol_new hpr_in_mux_control =
++	SOC_DAPM_ENUM("HPR Select", hp_in_mux_map_enum);
++
++static const char * const rcv_in_mux_map[] = {
++	"Open", "Mute", "Voice Playback", "Test Mode",
++};
++
++static SOC_ENUM_SINGLE_DECL(rcv_in_mux_map_enum, SND_SOC_NOPM, 0,
++			    rcv_in_mux_map);
++
++static const struct snd_kcontrol_new rcv_in_mux_control =
++	SOC_DAPM_ENUM("RCV Select", rcv_in_mux_map_enum);
++
++static const char * const dac_in_mux_map[] = {
++	"Normal Path", "Sgen",
++};
++
++static SOC_ENUM_SINGLE_DECL(dac_in_mux_map_enum, MT6377_AFE_TOP_CON0,
++			    DL_SINE_ON_SFT, dac_in_mux_map);
++
++static const struct snd_kcontrol_new dac_in_mux_control =
++	SOC_DAPM_ENUM("DAC Select", dac_in_mux_map_enum);
++
++static SOC_ENUM_SINGLE_DECL(aif_out_mux_map_enum, MT6377_AFE_TOP_CON0,
++			    UL_SINE_ON_SFT, dac_in_mux_map);
++
++static const struct snd_kcontrol_new aif_out_mux_control =
++	SOC_DAPM_ENUM("AIF Out Select", aif_out_mux_map_enum);
++
++static SOC_ENUM_SINGLE_DECL(aif2_out_mux_map_enum, MT6377_AFE_TOP_CON0,
++			    ADDA6_UL_SINE_ON_SFT, dac_in_mux_map);
++
++static const struct snd_kcontrol_new aif2_out_mux_control =
++	SOC_DAPM_ENUM("AIF Out Select", aif2_out_mux_map_enum);
++
++static const char * const ul_src_mux_map[] = {
++	"AMIC", "DMIC",
++};
++
++static SOC_ENUM_SINGLE_DECL(ul_src_mux_map_enum, MT6377_AFE_UL_SRC_CON1,
++			    UL_SDM_3_LEVEL_CTL_SFT, ul_src_mux_map);
++
++static const struct snd_kcontrol_new ul_src_mux_control =
++	SOC_DAPM_ENUM("UL_SRC_MUX Select", ul_src_mux_map_enum);
++
++static SOC_ENUM_SINGLE_DECL(ul2_src_mux_map_enum, MT6377_AFE_ADDA6_UL_SRC_CON1,
++			    ADDA6_UL_SDM_3_LEVEL_CTL_SFT, ul_src_mux_map);
++
++static const struct snd_kcontrol_new ul2_src_mux_control =
++	SOC_DAPM_ENUM("UL_SRC_MUX Select", ul2_src_mux_map_enum);
++
++static const char * const miso_mux_map[] = {
++	"UL1_CH1", "UL1_CH2", "UL2_CH1", "UL2_CH2",
++};
++
++static SOC_ENUM_SINGLE_DECL(miso0_mux_map_enum, MT6377_AFE_MTKAIF_MUX_CFG0,
++			    RG_ADDA_CH1_SEL_SFT, miso_mux_map);
++
++static const struct snd_kcontrol_new miso0_mux_control =
++	SOC_DAPM_ENUM("MISO_MUX Select", miso0_mux_map_enum);
++
++static SOC_ENUM_SINGLE_DECL(miso1_mux_map_enum, MT6377_AFE_MTKAIF_MUX_CFG0,
++			    RG_ADDA_CH2_SEL_SFT, miso_mux_map);
++
++static const struct snd_kcontrol_new miso1_mux_control =
++	SOC_DAPM_ENUM("MISO_MUX Select", miso1_mux_map_enum);
++
++static SOC_ENUM_SINGLE_DECL(miso2_mux_map_enum, MT6377_AFE_MTKAIF_MUX_CFG1,
++			    RG_ADDA6_CH1_SEL_SFT, miso_mux_map);
++
++static const struct snd_kcontrol_new miso2_mux_control =
++	SOC_DAPM_ENUM("MISO_MUX Select", miso2_mux_map_enum);
++
++static const char * const dmic_mux_map[] = {
++	"DMIC_DATA0", "DMIC_DATA1_L", "DMIC_DATA1_L_1", "DMIC_DATA1_R",
++};
++
++static SOC_ENUM_SINGLE_DECL(dmic0_mux_map_enum, MT6377_AFE_MIC_ARRAY_CFG0,
++			    RG_DMIC_ADC1_SOURCE_SEL_SFT, dmic_mux_map);
++
++static const struct snd_kcontrol_new dmic0_mux_control =
++	SOC_DAPM_ENUM("DMIC_MUX Select", dmic0_mux_map_enum);
++
++static SOC_ENUM_SINGLE_DECL(dmic1_mux_map_enum, MT6377_AFE_MIC_ARRAY_CFG0,
++			    RG_DMIC_ADC2_SOURCE_SEL_SFT, dmic_mux_map);
++
++static const struct snd_kcontrol_new dmic1_mux_control =
++	SOC_DAPM_ENUM("DMIC_MUX Select", dmic1_mux_map_enum);
++
++static SOC_ENUM_SINGLE_DECL(dmic2_mux_map_enum, MT6377_AFE_MIC_ARRAY_CFG0,
++			    RG_DMIC_ADC3_SOURCE_SEL_SFT, dmic_mux_map);
++
++static const struct snd_kcontrol_new dmic2_mux_control =
++	SOC_DAPM_ENUM("DMIC_MUX Select", dmic2_mux_map_enum);
++
++static const char * const adc_left_mux_map[] = {
++	"Idle", "AIN0", "Left Preamplifier", "Idle_1",
++};
++
++static SOC_ENUM_SINGLE_DECL(adc_left_mux_map_enum, MT6377_AUDENC_ANA_CON1,
++			    RG_AUDADCINPUTSEL_SFT, adc_left_mux_map);
++
++static const struct snd_kcontrol_new adc_left_mux_control =
++	SOC_DAPM_ENUM("ADC L Select", adc_left_mux_map_enum);
++
++static const char * const adc_right_mux_map[] = {
++	"Idle", "AIN0", "Right Preamplifier", "Idle_1",
++};
++
++static SOC_ENUM_SINGLE_DECL(adc_right_mux_map_enum, MT6377_AUDENC_ANA_CON3,
++			    RG_AUDADCINPUTSEL_SFT, adc_right_mux_map);
++
++static const struct snd_kcontrol_new adc_right_mux_control =
++	SOC_DAPM_ENUM("ADC R Select", adc_right_mux_map_enum);
++
++static const char * const pga_mux_map[] = {
++	"None", "AIN0", "AIN1", "AIN2",
++};
++
++static SOC_ENUM_SINGLE_DECL(pga_left_mux_map_enum, MT6377_AUDENC_ANA_CON0,
++			    RG_AUDPREAMPINPUTSEL_SFT, pga_mux_map);
++
++static const struct snd_kcontrol_new pga_left_mux_control =
++	SOC_DAPM_ENUM("PGA L Select", pga_left_mux_map_enum);
++
++static SOC_ENUM_SINGLE_DECL(pga_right_mux_map_enum, MT6377_AUDENC_ANA_CON2,
++			    RG_AUDPREAMPINPUTSEL_SFT, pga_mux_map);
++
++static const struct snd_kcontrol_new pga_right_mux_control =
++	SOC_DAPM_ENUM("PGA R Select", pga_right_mux_map_enum);
++
++static const struct snd_soc_dapm_widget mt6377_dapm_widgets[] = {
++	/* Global supplies */
++	SND_SOC_DAPM_SUPPLY_S("VAUD28", SUPPLY_SEQ_VAUD28, SND_SOC_NOPM, 0, 0,
++			      mt_vaud28_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++	SND_SOC_DAPM_SUPPLY_S("AUDGLB", SUPPLY_SEQ_AUD_GLB,
++			      MT6377_AUDDEC_ANA_CON24, RG_AUDGLB_PWRDN_SFT, 1,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("CLKSQ Audio", SUPPLY_SEQ_CLKSQ,
++			      MT6377_AUDENC_ANA_CON12, RG_CLKSQ_EN_SFT, 0,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("AUDNCP_CK", SUPPLY_SEQ_TOP_CK,
++			      MT6377_AUD_TOP_CKPDN_CON0, RG_AUDNCP_CK_PDN_SFT, 1,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("ZCD13M_CK", SUPPLY_SEQ_TOP_CK,
++			      MT6377_AUD_TOP_CKPDN_CON0, RG_ZCD13M_CK_PDN_SFT, 1,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("AUD_CK", SUPPLY_SEQ_TOP_CK_LAST,
++			      MT6377_AUD_TOP_CKPDN_CON0, RG_AUD_CK_PDN_SFT, 1,
++			      mt_delay_250_event,
++			      SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
++	SND_SOC_DAPM_SUPPLY_S("AUDIF_CK", SUPPLY_SEQ_TOP_CK,
++			      MT6377_AUD_TOP_CKPDN_CON0, RG_AUDIF_CK_PDN_SFT, 1,
++			      NULL, 0),
++
++	/* Digital clocks */
++	SND_SOC_DAPM_SUPPLY_S("AUDIO_TOP_AFE_CTL", SUPPLY_SEQ_AUD_TOP_LAST,
++			      MT6377_AUDIO_TOP_CON0, PDN_AFE_CTL_SFT, 1,
++			      mt_delay_250_event,
++			      SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
++	SND_SOC_DAPM_SUPPLY_S("AUDIO_TOP_DAC_CTL", SUPPLY_SEQ_AUD_TOP,
++			      MT6377_AUDIO_TOP_CON0, PDN_DAC_CTL_SFT, 1,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("AUDIO_TOP_ADC_CTL", SUPPLY_SEQ_AUD_TOP,
++			      MT6377_AUDIO_TOP_CON0, PDN_ADC_CTL_SFT, 1,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("AUDIO_TOP_ADDA6_ADC_CTL", SUPPLY_SEQ_AUD_TOP,
++			      MT6377_AUDIO_TOP_CON0, PDN_ADDA6_ADC_CTL_SFT, 1,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("AUDIO_TOP_PWR_CLK", SUPPLY_SEQ_AUD_TOP,
++			      MT6377_AUDIO_TOP_CON0, PWR_CLK_DIS_CTL_SFT, 1,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("AUDIO_TOP_PDN_AFE_TESTMODEL", SUPPLY_SEQ_AUD_TOP,
++			      MT6377_AUDIO_TOP_CON0, PDN_AFE_TESTMODEL_CTL_SFT, 1,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("AUDIO_TOP_PDN_DL_PREDIST", SUPPLY_SEQ_AUD_TOP,
++			      MT6377_AUDIO_TOP_CON0, PDN_AFE_DL_PREDIST_CTL_SFT, 1,
++			      NULL, 0),
++
++	SND_SOC_DAPM_SUPPLY_S("SDM", SUPPLY_SEQ_DL_SDM, SND_SOC_NOPM, 0, 0,
++			      mt_sdm_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++	SND_SOC_DAPM_SUPPLY_S("SDM_FIFO_CLK", SUPPLY_SEQ_DL_SDM_FIFO_CLK,
++			      MT6377_AFUNC_AUD_CON4, CCI_AFIFO_CLK_PWDB_SFT, 0,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("NCP", SUPPLY_SEQ_DL_NCP, SND_SOC_NOPM, 0, 0,
++			      mt_ncp_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++	SND_SOC_DAPM_SUPPLY("DL Digital Clock", SND_SOC_NOPM, 0, 0, NULL, 0),
++
++	SND_SOC_DAPM_SUPPLY_S("AFE_ON", SUPPLY_SEQ_AFE,
++			      MT6377_AFE_UL_DL_CON0, AFE_ON_SFT, 0, NULL, 0),
++
++	/* Audio interface pads */
++	SND_SOC_DAPM_SUPPLY_S("DL_GPIO", SUPPLY_SEQ_DL_GPIO, SND_SOC_NOPM, 0, 0,
++			      mt_dl_gpio_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++	SND_SOC_DAPM_SUPPLY_S("UL_GPIO", SUPPLY_SEQ_UL_GPIO, SND_SOC_NOPM, 0, 0,
++			      mt_ul_gpio_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++
++	/* Downlink */
++	SND_SOC_DAPM_AIF_IN("AIF_RX", "AIF1 Playback", 0, SND_SOC_NOPM, 0, 0),
++
++	SND_SOC_DAPM_SUPPLY_S("AFE_DL_SRC", SUPPLY_SEQ_DL_SRC,
++			      MT6377_AFE_DL_SRC2_CON0,
++			      DL_2_SRC_ON_TMP_CTL_PRE_SFT, 0, NULL, 0),
++
++	SND_SOC_DAPM_SUPPLY("DL Power Supply", SND_SOC_NOPM, 0, 0, NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("ESD_RESIST", SUPPLY_SEQ_DL_ESD_RESIST,
++			      SND_SOC_NOPM, 0, 0, mt_esd_resist_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++	/* The cap-less 1.5 V LDOs of the decoder, their reference and -1.2 V */
++	SND_SOC_DAPM_SUPPLY_S("LDO_VA33REFGEN", SUPPLY_SEQ_DL_LDO_VA33REFGEN,
++			      MT6377_AUDDEC_ANA_CON26, RG_VA33REFGEN_EN_SFT, 0,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("LCLDO", SUPPLY_SEQ_DL_LCLDO,
++			      MT6377_AUDDEC_ANA_CON25, RG_LCLDO_EN_SFT, 0,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("LCLDO_REMOTE", SUPPLY_SEQ_DL_LCLDO_REMOTE_SENSE,
++			      MT6377_AUDDEC_ANA_CON25, RG_LCLDO_REMOTE_SENSE_SFT, 0,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("HCLDO", SUPPLY_SEQ_DL_HCLDO,
++			      MT6377_AUDDEC_ANA_CON25, RG_HCLDO_EN_SFT, 0,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("HCLDO_REMOTE", SUPPLY_SEQ_DL_HCLDO_REMOTE_SENSE,
++			      MT6377_AUDDEC_ANA_CON25, RG_HCLDO_REMOTE_SENSE_SFT, 0,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("NV_REGULATOR", SUPPLY_SEQ_DL_NV,
++			      MT6377_AUDDEC_ANA_CON27, RG_NVREG_EN_SFT, 0,
++			      mt_delay_100_event, SND_SOC_DAPM_POST_PMU),
++	SND_SOC_DAPM_SUPPLY_S("IBIST", SUPPLY_SEQ_DL_IBIST,
++			      MT6377_AUDDEC_ANA_CON22, RG_AUDIBIASPWRDN_SFT, 1,
++			      NULL, 0),
++
++	SND_SOC_DAPM_MUX("DAC In Mux", SND_SOC_NOPM, 0, 0, &dac_in_mux_control),
++	SND_SOC_DAPM_DAC("DACL", NULL, SND_SOC_NOPM, 0, 0),
++	SND_SOC_DAPM_DAC("DACR", NULL, SND_SOC_NOPM, 0, 0),
++
++	/* Headphone */
++	SND_SOC_DAPM_MUX_E("HPL Mux", SND_SOC_NOPM, 0, 0, &hpl_in_mux_control,
++			   mt_hp_event,
++			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_PRE_PMD),
++	SND_SOC_DAPM_MUX_E("HPR Mux", SND_SOC_NOPM, 0, 0, &hpr_in_mux_control,
++			   mt_hp_event,
++			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_PRE_PMD),
++	SND_SOC_DAPM_SUPPLY_S("HP_MUTE", SUPPLY_SEQ_HP_MUTE, SND_SOC_NOPM, 0, 0,
++			      mt_hp_mute_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++
++	/* Receiver */
++	SND_SOC_DAPM_MUX_E("RCV Mux", SND_SOC_NOPM, 0, 0, &rcv_in_mux_control,
++			   mt_rcv_event,
++			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_PRE_PMD),
++
++	/* Line-out */
++	SND_SOC_DAPM_MUX_E("LOL Mux", SND_SOC_NOPM, 0, 0, &lo_in_mux_control,
++			   mt_lo_event,
++			   SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_PRE_PMD),
++
++	SND_SOC_DAPM_OUTPUT("Receiver"),
++	SND_SOC_DAPM_OUTPUT("Headphone L"),
++	SND_SOC_DAPM_OUTPUT("Headphone R"),
++	SND_SOC_DAPM_OUTPUT("Headphone L Ext Spk Amp"),
++	SND_SOC_DAPM_OUTPUT("Headphone R Ext Spk Amp"),
++	SND_SOC_DAPM_OUTPUT("LINEOUT L"),
++
++	/* Sine generator */
++	SND_SOC_DAPM_SUPPLY("SGEN DL Enable", MT6377_AFE_SGEN_CFG0,
++			    SGEN_DAC_EN_CTL_SFT, 0, NULL, 0),
++	SND_SOC_DAPM_SUPPLY("SGEN MUTE", MT6377_AFE_SGEN_CFG0,
++			    SGEN_MUTE_SW_CTL_SFT, 1, mt_sgen_event,
++			    SND_SOC_DAPM_PRE_PMU),
++	SND_SOC_DAPM_INPUT("SGEN DL"),
++
++	/* Uplink */
++	SND_SOC_DAPM_AIF_OUT("AIF1TX", "AIF1 Capture", 0, SND_SOC_NOPM, 0, 0),
++	SND_SOC_DAPM_AIF_OUT("AIF2TX", "AIF2 Capture", 0, SND_SOC_NOPM, 0, 0),
++
++	SND_SOC_DAPM_SUPPLY_S("ADC_CLKGEN", SUPPLY_SEQ_ADC_CLKGEN,
++			      SND_SOC_NOPM, 0, 0, mt_adc_clk_gen_event,
++			      SND_SOC_DAPM_POST_PMU | SND_SOC_DAPM_PRE_PMD),
++	SND_SOC_DAPM_SUPPLY_S("DCC_CLK", SUPPLY_SEQ_DCC_CLK, SND_SOC_NOPM, 0, 0,
++			      mt_dcc_clk_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++
++	SND_SOC_DAPM_MUX("AIF Out Mux", SND_SOC_NOPM, 0, 0,
++			 &aif_out_mux_control),
++	SND_SOC_DAPM_MUX("AIF2 Out Mux", SND_SOC_NOPM, 0, 0,
++			 &aif2_out_mux_control),
++
++	SND_SOC_DAPM_SUPPLY("AIFTX_Supply", SND_SOC_NOPM, 0, 0, NULL, 0),
++
++	SND_SOC_DAPM_SUPPLY_S("MTKAIF_TX", SUPPLY_SEQ_UL_MTKAIF,
++			      SND_SOC_NOPM, 0, 0, mt_mtkaif_tx_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++
++	SND_SOC_DAPM_SUPPLY_S("UL_SRC", SUPPLY_SEQ_UL_SRC,
++			      MT6377_AFE_UL_SRC_CON1, UL_SRC_ON_TMP_CTL_SFT, 0,
++			      NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("UL_SRC_DMIC", SUPPLY_SEQ_UL_SRC_DMIC,
++			      SND_SOC_NOPM, 0, 0, mt_ul_src_dmic_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++	SND_SOC_DAPM_SUPPLY_S("UL_SRC_34", SUPPLY_SEQ_UL_SRC,
++			      MT6377_AFE_ADDA6_UL_SRC_CON1,
++			      ADDA6_UL_SRC_ON_TMP_CTL_SFT, 0, NULL, 0),
++	SND_SOC_DAPM_SUPPLY_S("UL_SRC_34_DMIC", SUPPLY_SEQ_UL_SRC_DMIC,
++			      SND_SOC_NOPM, 0, 0, mt_ul_src_34_dmic_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++
++	SND_SOC_DAPM_MUX("MISO0_MUX", SND_SOC_NOPM, 0, 0, &miso0_mux_control),
++	SND_SOC_DAPM_MUX("MISO1_MUX", SND_SOC_NOPM, 0, 0, &miso1_mux_control),
++	SND_SOC_DAPM_MUX("MISO2_MUX", SND_SOC_NOPM, 0, 0, &miso2_mux_control),
++
++	SND_SOC_DAPM_MUX("UL_SRC_MUX", SND_SOC_NOPM, 0, 0,
++			 &ul_src_mux_control),
++	SND_SOC_DAPM_MUX("UL2_SRC_MUX", SND_SOC_NOPM, 0, 0,
++			 &ul2_src_mux_control),
++
++	SND_SOC_DAPM_MUX("DMIC0_MUX", SND_SOC_NOPM, 0, 0, &dmic0_mux_control),
++	SND_SOC_DAPM_MUX("DMIC1_MUX", SND_SOC_NOPM, 0, 0, &dmic1_mux_control),
++	SND_SOC_DAPM_MUX("DMIC2_MUX", SND_SOC_NOPM, 0, 0, &dmic2_mux_control),
++
++	SND_SOC_DAPM_MUX("ADC_L_Mux", SND_SOC_NOPM, 0, 0,
++			 &adc_left_mux_control),
++	SND_SOC_DAPM_MUX("ADC_R_Mux", SND_SOC_NOPM, 0, 0,
++			 &adc_right_mux_control),
++
++	SND_SOC_DAPM_ADC("ADC_L", NULL, SND_SOC_NOPM, 0, 0),
++	SND_SOC_DAPM_ADC("ADC_R", NULL, SND_SOC_NOPM, 0, 0),
++
++	SND_SOC_DAPM_SUPPLY_S("ADC_L_EN", SUPPLY_SEQ_UL_ADC,
++			      MT6377_AUDENC_ANA_CON1, RG_AUDADCPWRUP_SFT, 0,
++			      mt_adc_l_event, SND_SOC_DAPM_POST_PMU),
++	SND_SOC_DAPM_SUPPLY_S("ADC_R_EN", SUPPLY_SEQ_UL_ADC,
++			      MT6377_AUDENC_ANA_CON3, RG_AUDADCPWRUP_SFT, 0,
++			      mt_adc_r_event, SND_SOC_DAPM_POST_PMU),
++
++	SND_SOC_DAPM_MUX("PGA_L_Mux", SND_SOC_NOPM, 0, 0,
++			 &pga_left_mux_control),
++	SND_SOC_DAPM_MUX("PGA_R_Mux", SND_SOC_NOPM, 0, 0,
++			 &pga_right_mux_control),
++
++	SND_SOC_DAPM_PGA("PGA_L", SND_SOC_NOPM, 0, 0, NULL, 0),
++	SND_SOC_DAPM_PGA("PGA_R", SND_SOC_NOPM, 0, 0, NULL, 0),
++
++	SND_SOC_DAPM_SUPPLY_S("PGA_L_EN", SUPPLY_SEQ_UL_PGA,
++			      MT6377_AUDENC_ANA_CON0, RG_AUDPREAMPON_SFT, 0,
++			      mt_pga_l_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
++			      SND_SOC_DAPM_POST_PMD),
++	SND_SOC_DAPM_SUPPLY_S("PGA_R_EN", SUPPLY_SEQ_UL_PGA,
++			      MT6377_AUDENC_ANA_CON2, RG_AUDPREAMPON_SFT, 0,
++			      mt_pga_r_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMU |
++			      SND_SOC_DAPM_POST_PMD),
++
++	SND_SOC_DAPM_INPUT("AIN0"),
++	SND_SOC_DAPM_INPUT("AIN1"),
++	SND_SOC_DAPM_INPUT("AIN2"),
++
++	SND_SOC_DAPM_INPUT("AIN0_DMIC"),
++	SND_SOC_DAPM_INPUT("AIN2_DMIC"),
++	SND_SOC_DAPM_INPUT("AIN3_DMIC"),
++
++	SND_SOC_DAPM_SUPPLY_S("MIC_BIAS_0", SUPPLY_SEQ_MIC_BIAS,
++			      MT6377_AUDENC_ANA_CON17, RG_AUDPWDBMICBIAS0_SFT, 0,
++			      mt_mic_bias_0_event,
++			      SND_SOC_DAPM_PRE_PMU | SND_SOC_DAPM_POST_PMD),
++	SND_SOC_DAPM_SUPPLY_S("MIC_BIAS_1", SUPPLY_SEQ_MIC_BIAS,
++			      MT6377_AUDENC_ANA_CON19, RG_AUDPWDBMICBIAS1_SFT, 0,
++			      mt_mic_bias_1_event, SND_SOC_DAPM_PRE_PMU),
++
++	SND_SOC_DAPM_SUPPLY_S("DMIC_0", SUPPLY_SEQ_DMIC,
++			      MT6377_AUDENC_ANA_CON15, RG_AUDDIGMICEN_SFT, 0,
++			      NULL, 0),
++};
++
++static const struct snd_soc_dapm_route mt6377_dapm_routes[] = {
++	/* Capture */
++	{"AIFTX_Supply", NULL, "VAUD28"},
++	{"AIFTX_Supply", NULL, "AUDGLB"},
++	{"AIFTX_Supply", NULL, "CLKSQ Audio"},
++	{"AIFTX_Supply", NULL, "AUD_CK"},
++	{"AIFTX_Supply", NULL, "AUDIF_CK"},
++	{"AIFTX_Supply", NULL, "AUDIO_TOP_AFE_CTL"},
++	{"AIFTX_Supply", NULL, "AUDIO_TOP_PWR_CLK"},
++	{"AIFTX_Supply", NULL, "AUDIO_TOP_PDN_DL_PREDIST"},
++	/*
++	 * The ADC_CTL clocks are needed only with their UL_SRC, but the
++	 * DMIC clock may be needed even when that UL_SRC is idle.
++	 */
++	{"AIFTX_Supply", NULL, "AUDIO_TOP_ADC_CTL"},
++	{"AIFTX_Supply", NULL, "AUDIO_TOP_ADDA6_ADC_CTL"},
++	{"AIFTX_Supply", NULL, "AFE_ON"},
++
++	{"AIF1TX", NULL, "AIF Out Mux"},
++	{"AIF1TX", NULL, "AIFTX_Supply"},
++	{"AIF1TX", NULL, "MTKAIF_TX"},
++	{"AIF1TX", NULL, "UL_GPIO"},
++
++	{"AIF2TX", NULL, "AIF2 Out Mux"},
++	{"AIF2TX", NULL, "AIFTX_Supply"},
++	{"AIF2TX", NULL, "MTKAIF_TX"},
++	{"AIF2TX", NULL, "UL_GPIO"},
++
++	{"AIF Out Mux", "Normal Path", "MISO0_MUX"},
++	{"AIF Out Mux", "Normal Path", "MISO1_MUX"},
++	{"AIF2 Out Mux", "Normal Path", "MISO2_MUX"},
++
++	{"MISO0_MUX", "UL1_CH1", "UL_SRC_MUX"},
++	{"MISO0_MUX", "UL1_CH2", "UL_SRC_MUX"},
++	{"MISO0_MUX", "UL2_CH1", "UL2_SRC_MUX"},
++	{"MISO0_MUX", "UL2_CH2", "UL2_SRC_MUX"},
++
++	{"MISO1_MUX", "UL1_CH1", "UL_SRC_MUX"},
++	{"MISO1_MUX", "UL1_CH2", "UL_SRC_MUX"},
++	{"MISO1_MUX", "UL2_CH1", "UL2_SRC_MUX"},
++	{"MISO1_MUX", "UL2_CH2", "UL2_SRC_MUX"},
++
++	{"MISO2_MUX", "UL1_CH1", "UL_SRC_MUX"},
++	{"MISO2_MUX", "UL1_CH2", "UL_SRC_MUX"},
++	{"MISO2_MUX", "UL2_CH1", "UL2_SRC_MUX"},
++	{"MISO2_MUX", "UL2_CH2", "UL2_SRC_MUX"},
++
++	{"UL_SRC_MUX", "AMIC", "ADC_L"},
++	{"UL_SRC_MUX", "AMIC", "ADC_R"},
++	{"UL_SRC_MUX", "DMIC", "DMIC0_MUX"},
++	{"UL_SRC_MUX", "DMIC", "DMIC1_MUX"},
++	{"UL_SRC_MUX", NULL, "UL_SRC"},
++
++	/* the second uplink has no ADC of its own, only the DMIC path */
++	{"UL2_SRC_MUX", "DMIC", "DMIC2_MUX"},
++	{"UL2_SRC_MUX", NULL, "UL_SRC_34"},
++
++	{"DMIC0_MUX", "DMIC_DATA0", "AIN0_DMIC"},
++	{"DMIC0_MUX", "DMIC_DATA1_L", "AIN2_DMIC"},
++	{"DMIC0_MUX", "DMIC_DATA1_L_1", "AIN2_DMIC"},
++	{"DMIC0_MUX", "DMIC_DATA1_R", "AIN3_DMIC"},
++	{"DMIC1_MUX", "DMIC_DATA0", "AIN0_DMIC"},
++	{"DMIC1_MUX", "DMIC_DATA1_L", "AIN2_DMIC"},
++	{"DMIC1_MUX", "DMIC_DATA1_L_1", "AIN2_DMIC"},
++	{"DMIC1_MUX", "DMIC_DATA1_R", "AIN3_DMIC"},
++	{"DMIC2_MUX", "DMIC_DATA0", "AIN0_DMIC"},
++	{"DMIC2_MUX", "DMIC_DATA1_L", "AIN2_DMIC"},
++	{"DMIC2_MUX", "DMIC_DATA1_L_1", "AIN2_DMIC"},
++	{"DMIC2_MUX", "DMIC_DATA1_R", "AIN3_DMIC"},
++
++	{"DMIC0_MUX", NULL, "UL_SRC_DMIC"},
++	{"DMIC1_MUX", NULL, "UL_SRC_DMIC"},
++	{"DMIC2_MUX", NULL, "UL_SRC_34_DMIC"},
++
++	{"AIN0_DMIC", NULL, "DMIC_0"},
++	{"AIN0_DMIC", NULL, "MIC_BIAS_0"},
++
++	{"ADC_L", NULL, "ADC_L_Mux"},
++	{"ADC_L", NULL, "ADC_CLKGEN"},
++	{"ADC_L", NULL, "ADC_L_EN"},
++	{"ADC_R", NULL, "ADC_R_Mux"},
++	{"ADC_R", NULL, "ADC_CLKGEN"},
++	{"ADC_R", NULL, "ADC_R_EN"},
++	/* the ADC FIFO clock for both channels comes from ADC_L */
++	{"ADC_R", NULL, "ADC_L_EN"},
++
++	{"ADC_L_Mux", "Left Preamplifier", "PGA_L"},
++	{"ADC_R_Mux", "Right Preamplifier", "PGA_R"},
++
++	{"PGA_L", NULL, "PGA_L_Mux"},
++	{"PGA_L", NULL, "PGA_L_EN"},
++	{"PGA_R", NULL, "PGA_R_Mux"},
++	{"PGA_R", NULL, "PGA_R_EN"},
++
++	{"PGA_L", NULL, "DCC_CLK", mt_dcc_clk_connect},
++	{"PGA_R", NULL, "DCC_CLK", mt_dcc_clk_connect},
++
++	{"PGA_L_Mux", "AIN0", "AIN0"},
++	{"PGA_L_Mux", "AIN1", "AIN1"},
++	{"PGA_L_Mux", "AIN2", "AIN2"},
++
++	{"PGA_R_Mux", "AIN0", "AIN0"},
++	{"PGA_R_Mux", "AIN1", "AIN1"},
++	{"PGA_R_Mux", "AIN2", "AIN2"},
++
++	{"AIN0", NULL, "MIC_BIAS_0"},
++	{"AIN1", NULL, "MIC_BIAS_1"},
++	{"AIN2", NULL, "MIC_BIAS_0"},
++
++	/* Playback */
++	{"DL Power Supply", NULL, "VAUD28"},
++	{"DL Power Supply", NULL, "AUDGLB"},
++	{"DL Power Supply", NULL, "CLKSQ Audio"},
++	{"DL Power Supply", NULL, "AUDNCP_CK"},
++	{"DL Power Supply", NULL, "ZCD13M_CK"},
++	{"DL Power Supply", NULL, "AUD_CK"},
++	{"DL Power Supply", NULL, "AUDIF_CK"},
++	{"DL Power Supply", NULL, "ESD_RESIST"},
++	{"DL Power Supply", NULL, "LDO_VA33REFGEN"},
++	{"DL Power Supply", NULL, "LCLDO"},
++	{"DL Power Supply", NULL, "LCLDO_REMOTE"},
++	{"DL Power Supply", NULL, "HCLDO"},
++	{"DL Power Supply", NULL, "HCLDO_REMOTE"},
++	{"DL Power Supply", NULL, "NV_REGULATOR"},
++	{"DL Power Supply", NULL, "IBIST"},
++
++	{"DL Digital Clock", NULL, "AUDIO_TOP_AFE_CTL"},
++	{"DL Digital Clock", NULL, "AUDIO_TOP_DAC_CTL"},
++	{"DL Digital Clock", NULL, "AUDIO_TOP_PWR_CLK"},
++	{"DL Digital Clock", NULL, "AUDIO_TOP_PDN_DL_PREDIST"},
++	{"DL Digital Clock", NULL, "SDM_FIFO_CLK"},
++	{"DL Digital Clock", NULL, "SDM"},
++	{"DL Digital Clock", NULL, "NCP"},
++	{"DL Digital Clock", NULL, "AFE_ON"},
++	{"DL Digital Clock", NULL, "AFE_DL_SRC"},
++
++	{"AIF_RX", NULL, "DL Digital Clock"},
++	{"AIF_RX", NULL, "DL_GPIO"},
++
++	{"DAC In Mux", "Normal Path", "AIF_RX"},
++	{"DAC In Mux", "Sgen", "SGEN DL"},
++	{"SGEN DL", NULL, "SGEN MUTE"},
++	{"SGEN DL", NULL, "SGEN DL Enable"},
++	{"SGEN DL", NULL, "DL Digital Clock"},
++	{"SGEN DL", NULL, "AUDIO_TOP_PDN_AFE_TESTMODEL"},
++
++	{"DACL", NULL, "DAC In Mux"},
++	{"DACL", NULL, "DL Power Supply"},
++	{"DACR", NULL, "DAC In Mux"},
++	{"DACR", NULL, "DL Power Supply"},
++
++	{"LOL Mux", "Playback", "DACR"},
++	{"LINEOUT L", NULL, "LOL Mux"},
++
++	{"HPL Mux", NULL, "HP_MUTE"},
++	{"HPR Mux", NULL, "HP_MUTE"},
++	{"HPL Mux", "Audio Playback", "DACL"},
++	{"HPR Mux", "Audio Playback", "DACR"},
++	{"HPL Mux", "LoudSPK Playback", "DACL"},
++	{"HPR Mux", "LoudSPK Playback", "DACR"},
++	{"HPL Mux", "Loud DualSPK Playback", "DACL"},
++	{"HPR Mux", "Loud DualSPK Playback", "DACR"},
++
++	{"Headphone L", NULL, "HPL Mux"},
++	{"Headphone R", NULL, "HPR Mux"},
++	{"Headphone L Ext Spk Amp", NULL, "HPL Mux"},
++	{"Headphone R Ext Spk Amp", NULL, "HPR Mux"},
++
++	{"RCV Mux", "Voice Playback", "DACL"},
++	{"Receiver", NULL, "RCV Mux"},
++};
++
++/*
++ * The output gain registers count down from +8 dB (0) to -10 dB (18) in
++ * 1 dB steps; the inverted controls go up from -10 dB to +8 dB.
++ */
++static const DECLARE_TLV_DB_SCALE(playback_tlv, -1000, 100, 0);
++static const DECLARE_TLV_DB_SCALE(capture_tlv, 0, 600, 0);
++
++static int mt6377_gain_index(unsigned int reg)
++{
++	switch (reg) {
++	case MT6377_ZCD_CON3:
++		return MT6377_GAIN_HPL;
++	case MT6377_ZCD_CON1:
++		return MT6377_GAIN_LOL;
++	case MT6377_ZCD_CON5:
++		return MT6377_GAIN_HS;
++	case MT6377_AUDENC_ANA_CON1:
++		return MT6377_GAIN_PGA_L;
++	case MT6377_AUDENC_ANA_CON3:
++		return MT6377_GAIN_PGA_R;
++	default:
++		return -EINVAL;
++	}
++}
++
++/*
++ * The output sequences move the gain registers through -10 dB and mute, so
++ * the controls are backed by the gains the user set, which the sequences
++ * restore. The cache holds register values; the right channel of a stereo
++ * control follows the left one in it. The output gain registers count down
++ * from +8 dB, so those controls are inverted to read as ascending volumes.
++ */
++static int mt6377_get_volsw(struct snd_kcontrol *kcontrol,
++			    struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++	struct soc_mixer_control *mc =
++		(struct soc_mixer_control *)kcontrol->private_value;
++	unsigned int channels = snd_soc_volsw_is_stereo(mc) ? 2 : 1;
++	int idx = mt6377_gain_index(mc->reg);
++	unsigned int c, val;
++
++	if (idx < 0)
++		return idx;
++
++	for (c = 0; c < channels; c++) {
++		val = priv->ana_gain[idx + c];
++		ucontrol->value.integer.value[c] = mc->invert ? mc->max - val : val;
++	}
++
++	return 0;
++}
++
++static int mt6377_put_volsw(struct snd_kcontrol *kcontrol,
++			    struct snd_ctl_elem_value *ucontrol)
++{
++	struct snd_soc_component *cmpnt = snd_kcontrol_chip(kcontrol);
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++	struct soc_mixer_control *mc =
++		(struct soc_mixer_control *)kcontrol->private_value;
++	unsigned int channels = snd_soc_volsw_is_stereo(mc) ? 2 : 1;
++	unsigned int mask = (1 << fls(mc->max)) - 1;
++	unsigned int max = mc->platform_max ?: mc->max;
++	int idx = mt6377_gain_index(mc->reg);
++	unsigned int c, reg, shift, val;
++	int changed = 0;
++
++	if (idx < 0)
++		return idx;
++
++	for (c = 0; c < channels; c++)
++		if (ucontrol->value.integer.value[c] < 0 ||
++		    ucontrol->value.integer.value[c] > max)
++			return -EINVAL;
++
++	for (c = 0; c < channels; c++) {
++		val = ucontrol->value.integer.value[c];
++		if (mc->invert)
++			val = mc->max - val;
++		reg = c ? mc->rreg : mc->reg;
++		shift = c ? mc->rshift : mc->shift;
++
++		if (priv->ana_gain[idx + c] != val)
++			changed = 1;
++		priv->ana_gain[idx + c] = val;
++		regmap_update_bits(priv->regmap, reg, mask << shift,
++				   val << shift);
++	}
++
++	return changed;
++}
++
++static const struct snd_kcontrol_new mt6377_snd_controls[] = {
++	SOC_DOUBLE_R_EXT_TLV("Headset Volume",
++			     MT6377_ZCD_CON3, MT6377_ZCD_CON4, 0,
++			     DL_GAIN_N_10DB, 1,
++			     mt6377_get_volsw, mt6377_put_volsw, playback_tlv),
++	SOC_DOUBLE_R_EXT_TLV("Lineout Volume",
++			     MT6377_ZCD_CON1, MT6377_ZCD_CON2, 0,
++			     DL_GAIN_N_10DB, 1,
++			     mt6377_get_volsw, mt6377_put_volsw, playback_tlv),
++	SOC_SINGLE_EXT_TLV("Handset Volume",
++			   MT6377_ZCD_CON5, 0, DL_GAIN_N_10DB, 1,
++			   mt6377_get_volsw, mt6377_put_volsw, playback_tlv),
++
++	SOC_SINGLE_EXT_TLV("PGA1 Volume",
++			   MT6377_AUDENC_ANA_CON1, RG_AUDPREAMPGAIN_SFT, 4, 0,
++			   mt6377_get_volsw, mt6377_put_volsw, capture_tlv),
++	SOC_SINGLE_EXT_TLV("PGA2 Volume",
++			   MT6377_AUDENC_ANA_CON3, RG_AUDPREAMPGAIN_SFT, 4, 0,
++			   mt6377_get_volsw, mt6377_put_volsw, capture_tlv),
++};
++
++#define MT6377_FORMATS (SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_U16_LE |\
++			SNDRV_PCM_FMTBIT_S24_LE | SNDRV_PCM_FMTBIT_U24_LE |\
++			SNDRV_PCM_FMTBIT_S32_LE | SNDRV_PCM_FMTBIT_U32_LE)
++
++static struct snd_soc_dai_driver mt6377_dai_driver[] = {
++	{
++		.id = MT6377_AIF_1,
++		.name = "mt6377-snd-codec-aif1",
++		.playback = {
++			.stream_name = "AIF1 Playback",
++			.channels_min = 1,
++			.channels_max = 2,
++			.rates = SNDRV_PCM_RATE_8000_48000 |
++				 SNDRV_PCM_RATE_96000 |
++				 SNDRV_PCM_RATE_192000,
++			.formats = MT6377_FORMATS,
++		},
++		.capture = {
++			.stream_name = "AIF1 Capture",
++			.channels_min = 1,
++			.channels_max = 2,
++			.rates = SNDRV_PCM_RATE_8000 |
++				 SNDRV_PCM_RATE_16000 |
++				 SNDRV_PCM_RATE_32000 |
++				 SNDRV_PCM_RATE_48000 |
++				 SNDRV_PCM_RATE_96000 |
++				 SNDRV_PCM_RATE_192000,
++			.formats = MT6377_FORMATS,
++		},
++	},
++	{
++		.id = MT6377_AIF_2,
++		.name = "mt6377-snd-codec-aif2",
++		.capture = {
++			.stream_name = "AIF2 Capture",
++			.channels_min = 1,
++			.channels_max = 2,
++			.rates = SNDRV_PCM_RATE_8000 |
++				 SNDRV_PCM_RATE_16000 |
++				 SNDRV_PCM_RATE_32000 |
++				 SNDRV_PCM_RATE_48000,
++			.formats = MT6377_FORMATS,
++		},
++	},
++};
++
++static int mt6377_codec_probe(struct snd_soc_component *cmpnt)
++{
++	struct mt6377_priv *priv = snd_soc_component_get_drvdata(cmpnt);
++
++	snd_soc_component_init_regmap(cmpnt, priv->regmap);
++
++	/*
++	 * Enable the audio output of the PMIC's 26 MHz clock buffer, the
++	 * clock of the whole audio block. The bootloader usually leaves it
++	 * on; only this bit of the clock buffer is touched.
++	 */
++	regmap_update_bits(priv->regmap, MT6377_DCXO_CW12,
++			   RG_XO_AUDIO_EN_M, RG_XO_AUDIO_EN_M);
++
++	/* Clock squarer input from the internal 26 MHz oscillator buffer */
++	regmap_update_bits(priv->regmap, MT6377_AUDENC_ANA_CON12,
++			   RG_CLKSQ_IN_SEL_TEST, 0);
++
++	/* Disable the short-circuit protection of all output drivers */
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON1,
++			   RG_AUDHPLSCDISABLE | RG_AUDHPRSCDISABLE,
++			   RG_AUDHPLSCDISABLE | RG_AUDHPRSCDISABLE);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON10,
++			   RG_AUDHSSCDISABLE, RG_AUDHSSCDISABLE);
++	regmap_update_bits(priv->regmap, MT6377_AUDDEC_ANA_CON12,
++			   RG_AUDLOLSCDISABLE, RG_AUDLOLSCDISABLE);
++
++	mt6377_set_gpio_smt(priv);
++	mt6377_set_gpio_driving(priv);
++	mt6377_reset_playback_gpio(priv);
++	mt6377_reset_capture_gpio(priv);
++
++	/* Headphone gains from the ZCD gain registers rather than the NLE */
++	regmap_update_bits(priv->regmap, MT6377_AFE_DL_NLE_CFG,
++			   NLE_LCH_HPGAIN_SEL | NLE_RCH_HPGAIN_SEL, 0);
++
++	mt6377_zcd_update(priv);
++
++	return 0;
++}
++
++static const struct snd_soc_component_driver mt6377_soc_component_driver = {
++	.name = CODEC_MT6377_NAME,
++	.probe = mt6377_codec_probe,
++	.controls = mt6377_snd_controls,
++	.num_controls = ARRAY_SIZE(mt6377_snd_controls),
++	.dapm_widgets = mt6377_dapm_widgets,
++	.num_dapm_widgets = ARRAY_SIZE(mt6377_dapm_widgets),
++	.dapm_routes = mt6377_dapm_routes,
++	.num_dapm_routes = ARRAY_SIZE(mt6377_dapm_routes),
++	.endianness = 1,
++};
++
++static int mt6377_parse_dt(struct mt6377_priv *priv)
++{
++	struct device *dev = priv->dev;
++	char prop[] = "mediatek,mic-type-0";
++	int i;
++
++	of_property_read_u32(dev->of_node, "mediatek,dmic-mode",
++			     &priv->dmic_one_wire_mode);
++
++	for (i = 0; i < MT6377_NUM_MICS; i++) {
++		prop[sizeof(prop) - 2] = '0' + i;
++		of_property_read_u32(dev->of_node, prop, &priv->mic_type[i]);
++		if (priv->mic_type[i] > MIC_TYPE_DCC_ECM_SINGLE)
++			return dev_err_probe(dev, -EINVAL,
++					     "invalid %s %u\n", prop,
++					     priv->mic_type[i]);
++	}
++
++	return 0;
++}
++
++static int mt6377_platform_driver_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct mt6377_priv *priv;
++	int ret;
++
++	priv = devm_kzalloc(dev, sizeof(*priv), GFP_KERNEL);
++	if (!priv)
++		return -ENOMEM;
++
++	priv->dev = dev;
++	priv->regmap = dev_get_regmap(dev->parent, NULL);
++	if (!priv->regmap)
++		return dev_err_probe(dev, -ENODEV, "no parent regmap\n");
++
++	priv->vaud28 = devm_regulator_get(dev, "vaud28");
++	if (IS_ERR(priv->vaud28))
++		return dev_err_probe(dev, PTR_ERR(priv->vaud28),
++				     "cannot get vaud28\n");
++
++	ret = mt6377_parse_dt(priv);
++	if (ret)
++		return ret;
++
++	priv->ana_gain[MT6377_GAIN_HPL] = DL_GAIN_0DB;
++	priv->ana_gain[MT6377_GAIN_HPR] = DL_GAIN_0DB;
++	priv->ana_gain[MT6377_GAIN_LOL] = DL_GAIN_0DB;
++	priv->ana_gain[MT6377_GAIN_LOR] = DL_GAIN_0DB;
++	priv->ana_gain[MT6377_GAIN_HS] = DL_GAIN_0DB;
++
++	platform_set_drvdata(pdev, priv);
++
++	return devm_snd_soc_register_component(dev,
++					       &mt6377_soc_component_driver,
++					       mt6377_dai_driver,
++					       ARRAY_SIZE(mt6377_dai_driver));
++}
++
++static const struct of_device_id mt6377_of_match[] = {
++	{ .compatible = "mediatek,mt6377-sound" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, mt6377_of_match);
++
++static struct platform_driver mt6377_platform_driver = {
++	.driver = {
++		.name = "mt6377-sound",
++		.of_match_table = mt6377_of_match,
++	},
++	.probe = mt6377_platform_driver_probe,
++};
++module_platform_driver(mt6377_platform_driver);
++
++MODULE_DESCRIPTION("MediaTek MT6377 PMIC audio codec driver");
++MODULE_LICENSE("GPL");
+diff --git a/sound/soc/codecs/mt6377.h b/sound/soc/codecs/mt6377.h
+new file mode 100644
+index 000000000000..f7a7fdb6c701
+--- /dev/null
++++ b/sound/soc/codecs/mt6377.h
+@@ -0,0 +1,387 @@
++/* SPDX-License-Identifier: GPL-2.0 */
++/*
++ * Copyright (C) 2022 MediaTek Inc.
++ * Author: Shang-ming Huang <shang-ming.huang@mediatek.com>
++ * Copyright (c) 2026 Haipeng Lin <jimmie.lin@gmail.com>
++ *
++ * MediaTek MT6377 PMIC audio codec
++ *
++ * The MT6377 registers are eight bits wide; multi-bit fields never cross a
++ * register boundary.
++ */
++
++#ifndef _MT6377_H_
++#define _MT6377_H_
++
++#include <linux/bits.h>
++
++struct snd_soc_component;
++
++/* Audio pads: Schmitt trigger, drive strength, direction and function */
++#define MT6377_SMT_CON1				0x0026
++#define MT6377_SMT_CON2				0x0027
++#define MT6377_DRV_CON4				0x002c
++#define MT6377_DRV_CON5				0x002d
++#define MT6377_DRV_CON6				0x002e
++#define MT6377_DRV_CON7				0x002f
++#define MT6377_DRV_CON8				0x0030
++#define MT6377_GPIO_DIR1			0x008b
++#define MT6377_GPIO_MODE4_SET			0x00c8
++#define MT6377_GPIO_MODE4_CLR			0x00c9
++#define MT6377_GPIO_MODE5_SET			0x00cb
++#define MT6377_GPIO_MODE5_CLR			0x00cc
++#define MT6377_GPIO_MODE7_SET			0x00d1
++#define MT6377_GPIO_MODE7_CLR			0x00d2
++
++/* Clock buffer: audio 26 MHz output enable */
++#define MT6377_DCXO_CW12			0x07a9
++#define RG_XO_AUDIO_EN_M			BIT(5)
++
++/* Audio top: clock gating */
++#define MT6377_AUD_TOP_CKPDN_CON0		0x230c
++#define RG_AUDNCP_CK_PDN_SFT			6
++#define RG_ZCD13M_CK_PDN_SFT			5
++#define RG_AUDIF_CK_PDN_SFT			2
++#define RG_AUD_CK_PDN_SFT			1
++
++/* Audio digital */
++#define MT6377_AFE_UL_DL_CON0			0x2388
++#define AFE_ON_SFT				0
++
++#define MT6377_AFE_DL_SRC2_CON0			0x2389
++#define DL_2_SRC_ON_TMP_CTL_PRE_SFT		0
++
++#define MT6377_AFE_UL_SRC_CON0			0x238a
++#define MT6377_AFE_UL_SRC_CON1			0x238b
++#define UL_SDM_3_LEVEL_CTL_SFT			1
++#define UL_SRC_ON_TMP_CTL_SFT			0
++
++#define MT6377_AFE_ADDA6_L_SRC_CON0		0x238c
++#define MT6377_AFE_ADDA6_UL_SRC_CON1		0x238d
++#define ADDA6_UL_SDM_3_LEVEL_CTL_SFT		1
++#define ADDA6_UL_SRC_ON_TMP_CTL_SFT		0
++
++/* in both UL_SRC_CON0 and ADDA6_L_SRC_CON0 */
++#define DMIC_TWO_WIRE				0x80
++#define DMIC_ONE_WIRE				0x04
++/* in both UL_SRC_CON1 and ADDA6_UL_SRC_CON1: DMIC rate and loopback */
++#define UL_SRC_DMIC_CFG_MASK			0xf4
++
++#define MT6377_AFE_TOP_CON0			0x238e
++#define ADDA6_UL_SINE_ON_SFT			3
++#define UL_SINE_ON_SFT				1
++#define DL_SINE_ON_SFT				0
++
++#define MT6377_AUDIO_TOP_CON0			0x238f
++#define PDN_AFE_CTL_SFT				7
++#define PDN_DAC_CTL_SFT				6
++#define PDN_ADC_CTL_SFT				5
++#define PDN_ADDA6_ADC_CTL_SFT			4
++#define PWR_CLK_DIS_CTL_SFT			2
++#define PDN_AFE_TESTMODEL_CTL_SFT		1
++#define PDN_AFE_DL_PREDIST_CTL_SFT		0
++
++#define MT6377_AFUNC_AUD_CON0			0x2392
++#define MT6377_AFUNC_AUD_CON1			0x2393
++#define MT6377_AFUNC_AUD_CON4			0x2396
++#define CCI_AFIFO_CLK_PWDB_SFT			1
++#define CCI_AFIFO_CLK_PWDB_MASK_SFT		BIT(1)
++
++#define MT6377_AFE_ADDA_MTKAIF_CFG0		0x23bc
++#define RG_MTKAIF_TXIF_PROTOCOL2		BIT(4)
++#define MT6377_AFE_ADDA_MTKAIF_CFG1		0x23bd
++#define RG_ADDA6_MTKAIF_TXIF_PROTOCOL2		BIT(1)
++
++#define MT6377_AFE_SGEN_CFG0			0x23c8
++#define SGEN_DAC_EN_CTL_SFT			7
++#define SGEN_MUTE_SW_CTL_SFT			6
++#define SGEN_SDM_MUTE_MASK_SFT			GENMASK(5, 2)
++#define MT6377_AFE_SGEN_CFG1			0x23c9
++#define MT6377_AFE_SGEN_CFG2			0x23ca
++
++#define MT6377_AFE_DCCLK_CFG0			0x23cd
++#define DCCLK_CFG0_MASK				0xf7
++#define MT6377_AFE_DCCLK_CFG1			0x23ce
++#define MT6377_AFE_DCCLK_CFG2			0x23cf
++
++#define MT6377_AUDIO_DIG_CFG0			0x23d0
++#define MT6377_AUDIO_DIG_CFG1			0x23d1
++#define MT6377_AUDIO_DIG_CFG2			0x23d2
++/* in each of AUDIO_DIG_CFG0..2, for MISO0..2 */
++#define RG_AUD_PAD_TOP_DAT_MISO_LOOPBACK	BIT(7)
++#define RG_AUD_PAD_TOP_PHASE_MODE_MASK_SFT	GENMASK(6, 0)
++
++#define MT6377_AFE_AUD_PAD_TOP			0x23d3
++#define RG_AUD_PAD_TOP_TX_FIFO_RSP_1		(0x1 << 4)
++#define RG_AUD_PAD_TOP_MTKAIF_CLK_PROTOCOL2	BIT(1)
++#define RG_AUD_PAD_TOP_TX_FIFO_ON		BIT(0)
++
++#define MT6377_AFE_DL_NLE_CFG			0x23d7
++#define NLE_RCH_HPGAIN_SEL			BIT(5)
++#define NLE_LCH_HPGAIN_SEL			BIT(2)
++
++#define MT6377_AFE_MIC_ARRAY_CFG0		0x23db
++#define RG_DMIC_ADC1_SOURCE_SEL_SFT		4
++#define RG_DMIC_ADC2_SOURCE_SEL_SFT		2
++#define RG_DMIC_ADC3_SOURCE_SEL_SFT		0
++
++#define MT6377_AFE_MTKAIF_MUX_CFG0		0x23de
++#define RG_ADDA_CH2_SEL_SFT			2
++#define RG_ADDA_CH1_SEL_SFT			0
++#define MT6377_AFE_MTKAIF_MUX_CFG1		0x23df
++#define RG_ADDA6_CH1_SEL_SFT			0
++
++/* Charge pump clock */
++#define MT6377_AUDNCP_CLKDIV_CON0		0x248d
++#define RG_DIVCKS_CHG				BIT(0)
++#define MT6377_AUDNCP_CLKDIV_CON1		0x248e
++#define RG_DIVCKS_ON				BIT(0)
++#define MT6377_AUDNCP_CLKDIV_CON2		0x248f
++#define MT6377_AUDNCP_CLKDIV_CON3		0x2490
++#define RG_DIVCKS_PWD_NCP			BIT(0)
++#define MT6377_AUDNCP_CLKDIV_CON4		0x2491
++#define RG_DIVCKS_PWD_NCP_ST_SEL_MASK_SFT	GENMASK(1, 0)
++
++/* Audio encoder (uplink) analog */
++#define MT6377_AUDENC_ANA_CON0			0x2508
++#define MT6377_AUDENC_ANA_CON2			0x250a
++/* in both AUDENC_ANA_CON0 (left) and AUDENC_ANA_CON2 (right) */
++#define RG_AUDPREAMPINPUTSEL_SFT		6
++#define RG_AUDPREAMPINPUTSEL_MASK_SFT		GENMASK(7, 6)
++#define RG_AUDPREAMPDCPRECHARGE			BIT(2)
++#define RG_AUDPREAMPDCCEN			BIT(1)
++#define RG_AUDPREAMPON_SFT			0
++
++#define MT6377_AUDENC_ANA_CON1			0x2509
++#define MT6377_AUDENC_ANA_CON3			0x250b
++/* in both AUDENC_ANA_CON1 (left) and AUDENC_ANA_CON3 (right) */
++#define RG_AUDADCINPUTSEL_SFT			5
++#define RG_AUDADCPWRUP_SFT			4
++#define RG_AUDADCPWRUP				BIT(4)
++#define RG_AUDPREAMPGAIN_SFT			0
++#define RG_AUDPREAMPGAIN_MASK_SFT		GENMASK(2, 0)
++
++#define MT6377_AUDENC_ANA_CON6			0x250e
++#define RG_AUDADCCLKSOURCE_MASK_SFT		GENMASK(3, 2)
++#define RG_AUDADCCLKSEL				BIT(1)
++
++#define MT6377_AUDENC_ANA_CON10			0x2512
++#define MT6377_AUDENC_ANA_CON11			0x2513
++/* in both AUDENC_ANA_CON10 (left) and AUDENC_ANA_CON11 (right) */
++#define RG_AUDRCTUNE_MASK			GENMASK(4, 0)
++
++#define MT6377_AUDENC_ANA_CON12			0x2514
++#define RG_CLKSQ_IN_SEL_TEST			BIT(1)
++#define RG_CLKSQ_EN_SFT				0
++#define RG_CLKSQ_EN				BIT(0)
++
++#define MT6377_AUDENC_ANA_CON15			0x2517
++#define RG_AUDDIGMICEN_SFT			0
++
++#define MT6377_AUDENC_ANA_CON17			0x2519
++#define RG_AUDMICBIAS0VREF_SFT			4
++#define RG_AUDMICBIAS0VREF_MASK_SFT		GENMASK(6, 4)
++#define MIC_BIAS_1P9				0x2
++#define RG_AUDMICBIAS0LOWPEN			BIT(2)
++#define RG_AUDPWDBMICBIAS0_SFT			0
++
++/* DC coupling switches of micbias 0: AIN2 in bits 6:4, AIN0 in bits 2:0 */
++#define MT6377_AUDENC_ANA_CON18			0x251a
++#define RG_AUDMICBIAS0DCSW2_SFT			4
++#define RG_AUDMICBIAS0DCSW0_SFT			0
++#define MICBIAS_DCSW_ECM_DIFF			0x7
++#define MICBIAS_DCSW_ECM_SINGLE			0x1
++
++#define MT6377_AUDENC_ANA_CON19			0x251b
++#define RG_AUDMICBIAS1LOWPEN			BIT(2)
++#define RG_AUDPWDBMICBIAS1_SFT			0
++
++#define MT6377_AUDENC_ANA_CON20			0x251c
++#define RG_AUDMICBIAS1DCSW1PEN			BIT(0)
++
++/* Audio decoder (downlink) analog */
++#define MT6377_AUDDEC_ANA_CON0			0x2588
++#define RG_AUDHP_PWRUP_MASK_SFT			GENMASK(7, 4)
++#define RG_AUDHP_PWRUP_IBIAS			GENMASK(7, 6)
++#define RG_AUDHP_PWRUP_ALL			GENMASK(7, 4)
++#define RG_AUDHP_PWRUP_CORE_MASK_SFT		GENMASK(5, 4)
++/* each DAC channel has a VAUDP15 and a VA28 power-up bit */
++#define RG_AUDDACL_PWRUP			(BIT(3) | BIT(0))
++#define RG_AUDDACR_PWRUP			(BIT(2) | BIT(1))
++
++#define MT6377_AUDDEC_ANA_CON1			0x2589
++#define RG_AUDHPRSCDISABLE			BIT(5)
++#define RG_AUDHPLSCDISABLE			BIT(4)
++#define RG_AUDHPRMUXINPUTSEL_SFT		2
++#define RG_AUDHPRMUXINPUTSEL_MASK_SFT		GENMASK(3, 2)
++#define RG_AUDHPLMUXINPUTSEL_SFT		0
++#define RG_AUDHPLMUXINPUTSEL_MASK_SFT		GENMASK(1, 0)
++#define RG_AUDHPMUXINPUTSEL_MASK_SFT		GENMASK(3, 0)
++/* HPL/HPR input selection */
++#define HP_MUX_SEL_LOL				0x1
++#define HP_MUX_SEL_DAC				0x2
++#define HP_MUX_SEL_HS				0x3
++
++/*
++ * HP output stage controls: main output enable (bits 1:0), aux output
++ * enable (bits 3:2), aux feedback switch (bits 5:4) and main-to-aux short
++ * (bits 7:6), each for left and right.
++ */
++#define MT6377_AUDDEC_ANA_CON2			0x258a
++#define RG_AUDHPOUTPWRUP_MASK_SFT		GENMASK(1, 0)
++#define RG_AUDHPOUTAUXPWRUP_MASK_SFT		GENMASK(3, 2)
++#define RG_HPAUXFBRSW_EN_MASK_SFT		GENMASK(5, 4)
++#define RG_HPSHORT2HPAUX_EN_MASK_SFT		GENMASK(7, 6)
++
++#define MT6377_AUDDEC_ANA_CON3			0x258b
++#define RG_HPROUTSTGCTRL_SFT			4
++#define RG_HPLOUTSTGCTRL_SFT			0
++#define RG_HPOUTSTGCTRL_MASK_SFT		(GENMASK(6, 4) | GENMASK(2, 0))
++
++#define MT6377_AUDDEC_ANA_CON4			0x258c
++
++#define MT6377_AUDDEC_ANA_CON5			0x258d
++#define RG_HPPSHORT2VCM				BIT(1)
++#define RG_AUDREFN_DERES_EN			BIT(0)
++
++/* bit 6: release of the HP common-mode feedback reset */
++#define MT6377_AUDDEC_ANA_CON8			0x2590
++#define RG_HPCMFB_RSTB				BIT(6)
++
++#define MT6377_AUDDEC_ANA_CON10			0x2592
++#define RG_HSOUTPUTSTBENH			BIT(7)
++#define RG_AUDHSSCDISABLE			BIT(4)
++#define RG_AUDHSMUXINPUTSEL_SFT			2
++#define RG_AUDHSMUXINPUTSEL_MASK_SFT		GENMASK(3, 2)
++#define RG_AUDHSPWRUP_IBIAS			BIT(1)
++#define RG_AUDHSPWRUP				BIT(0)
++/* HS input selection */
++#define HS_MUX_SEL_DACL				0x2
++
++#define MT6377_AUDDEC_ANA_CON12			0x2594
++#define RG_AUDLOLSCDISABLE			BIT(4)
++#define RG_AUDLOLMUXINPUTSEL_SFT		2
++#define RG_AUDLOLMUXINPUTSEL_MASK_SFT		GENMASK(3, 2)
++#define RG_AUDLOLPWRUP_IBIAS			BIT(1)
++#define RG_AUDLOLPWRUP				BIT(0)
++/* LOL input selection */
++#define LO_MUX_SEL_DACR				0x1
++#define LO_MUX_SEL_DACL				0x2
++
++#define MT6377_AUDDEC_ANA_CON13			0x2595
++#define RG_LOOUTPUTSTBENH			BIT(0)
++
++/* bit 0: low-noise mode of the audio DAC */
++#define MT6377_AUDDEC_ANA_CON16			0x2598
++#define RG_AUDDAC_LOW_NOISE			BIT(0)
++
++/*
++ * HP loop controls: aux feedback loop gain (bits 7:4), aux common-mode
++ * feedback (bits 3:2) and main common-mode feedback (bit 1).
++ */
++#define MT6377_AUDDEC_ANA_CON17			0x2599
++#define HP_AUX_FB_GAIN_SFT			4
++#define HP_AUX_FB_GAIN_MASK_SFT			GENMASK(7, 4)
++#define HP_CMFB_MASK_SFT			GENMASK(3, 0)
++#define HP_CMFB_AUX				GENMASK(3, 2)
++#define HP_CMFB_MAIN				BIT(1)
++/* CMFB resistor bulk mode and HP de-gain */
++#define MT6377_AUDDEC_ANA_CON18			0x259a
++/* HS/LO compensation capacitor size */
++#define MT6377_AUDDEC_ANA_CON19			0x259b
++
++#define MT6377_AUDDEC_ANA_CON20			0x259c
++#define RG_AUDZCDMUXSEL_SFT			0
++#define RG_AUDZCDMUXSEL_MASK_SFT		GENMASK(2, 0)
++/* zero-crossing detector input selection */
++#define ZCD_MUX_SEL_LO				0x0
++#define ZCD_MUX_SEL_HP				0x1
++#define ZCD_MUX_SEL_HS				0x2
++#define ZCD_MUX_SEL_OFF				0x4
++
++#define MT6377_AUDDEC_ANA_CON21			0x259d
++#define DRBIAS_HS_SFT				4
++#define DRBIAS_HS_MASK_SFT			GENMASK(6, 4)
++#define DRBIAS_HP_SFT				0
++#define DRBIAS_HP_MASK_SFT			GENMASK(2, 0)
++
++#define MT6377_AUDDEC_ANA_CON22			0x259e
++#define RG_AUDIBIASPWRDN_SFT			4
++#define DRBIAS_LO_SFT				0
++#define DRBIAS_LO_MASK_SFT			GENMASK(2, 0)
++/* output driver bias currents */
++#define DRBIAS_6UA				0x2
++
++/* output stage bias currents: ZCD (7:6), LO (5:4), HS (3:2), HP (1:0) */
++#define MT6377_AUDDEC_ANA_CON23			0x259f
++#define IBIAS_ZCD_SFT				6
++#define IBIAS_LO_SFT				4
++#define IBIAS_HS_SFT				2
++#define IBIAS_HP_SFT				0
++#define IBIAS_ZCD_4UA				0x1
++#define IBIAS_5UA				0x1
++
++#define MT6377_AUDDEC_ANA_CON24			0x25a0
++#define RG_RSTB_ENCODER				BIT(5)
++#define RG_AUDGLB_PWRDN_SFT			4
++#define RG_AUDGLB_PWRDN				BIT(4)
++#define RG_RSTB_DECODER				BIT(0)
++
++#define MT6377_AUDDEC_ANA_CON25			0x25a1
++#define RG_LCLDO_REMOTE_SENSE_SFT		6
++#define RG_LCLDO_EN_SFT				4
++#define RG_HCLDO_REMOTE_SENSE_SFT		2
++#define RG_HCLDO_EN_SFT				0
++
++#define MT6377_AUDDEC_ANA_CON26			0x25a2
++#define RG_VA28REFGEN_EN			BIT(5)
++#define RG_VA33REFGEN_EN_SFT			4
++#define RG_LCLDO_ENC_REMOTE_SENSE		BIT(2)
++#define RG_LCLDO_ENC_EN				BIT(0)
++
++#define MT6377_AUDDEC_ANA_CON27			0x25a3
++#define RG_NVREG_EN_SFT				0
++
++/* Zero-crossing detector and output gains */
++#define MT6377_ZCD_CON0				0x2608
++#define RG_AUDZCDTIMEOUTMODESEL			BIT(6)
++#define RG_AUDZCDGAINSTEPSIZE_MASK_SFT		GENMASK(5, 4)
++#define RG_AUDZCDGAINSTEPTIME_SFT		1
++#define RG_AUDZCDGAINSTEPTIME_MASK_SFT		GENMASK(3, 1)
++#define RG_AUDZCDENABLE				BIT(0)
++#define MT6377_ZCD_CON1				0x2609	/* LOL gain */
++#define MT6377_ZCD_CON2				0x260a	/* LOR gain */
++#define MT6377_ZCD_CON3				0x260b	/* HPL gain */
++#define MT6377_ZCD_CON4				0x260c	/* HPR gain */
++#define MT6377_ZCD_CON5				0x260d	/* HS gain */
++
++/*
++ * Output gains, in 1 dB steps from +8 dB (0) down to -10 dB (18); 31 is
++ * -40 dB, used as mute.
++ */
++#define DL_GAIN_0DB				8
++#define DL_GAIN_N_10DB				18
++#define DL_GAIN_N_40DB				0x1f
++
++enum {
++	MT6377_MTKAIF_PROTOCOL_1 = 0,
++	MT6377_MTKAIF_PROTOCOL_2,
++	MT6377_MTKAIF_PROTOCOL_2_CLK_P2,
++};
++
++enum {
++	MT6377_AIF_1 = 0,	/* playback, capture on MISO0/1 */
++	MT6377_AIF_2,		/* capture on MISO2 */
++	MT6377_AIF_NUM,
++};
++
++#define CODEC_MT6377_NAME "mtk-codec-mt6377"
++
++void mt6377_set_mtkaif_protocol(struct snd_soc_component *cmpnt,
++				int mtkaif_protocol);
++void mt6377_mtkaif_calibration_enable(struct snd_soc_component *cmpnt);
++void mt6377_mtkaif_calibration_disable(struct snd_soc_component *cmpnt);
++void mt6377_set_mtkaif_calibration_phase(struct snd_soc_component *cmpnt,
++					 int phase_1, int phase_2, int phase_3);
++
++#endif /* _MT6377_H_ */
+-- 
+2.56.1
+

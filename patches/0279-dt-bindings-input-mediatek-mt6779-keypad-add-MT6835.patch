@@ -1,0 +1,26 @@
+From a151f36f219ea34e9d841ee66fb180a2fb601837 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 14:47:50 -0500
+Subject: [PATCH 279/291] dt-bindings: input: mediatek,mt6779-keypad: add
+ MT6835
+
+The keypad controller of the MT6835 is compatible with the MT6779 one.
+---
+ .../devicetree/bindings/input/mediatek,mt6779-keypad.yaml        | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/input/mediatek,mt6779-keypad.yaml b/Documentation/devicetree/bindings/input/mediatek,mt6779-keypad.yaml
+index f10bd0f1d948..ba14be5e5b84 100644
+--- a/Documentation/devicetree/bindings/input/mediatek,mt6779-keypad.yaml
++++ b/Documentation/devicetree/bindings/input/mediatek,mt6779-keypad.yaml
+@@ -27,6 +27,7 @@ properties:
+       - items:
+           - enum:
+               - mediatek,mt6572-keypad
++              - mediatek,mt6835-keypad
+               - mediatek,mt6873-keypad
+               - mediatek,mt8183-keypad
+               - mediatek,mt8365-keypad
+-- 
+2.56.1
+

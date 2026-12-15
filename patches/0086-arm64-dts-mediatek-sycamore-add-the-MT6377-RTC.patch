@@ -1,0 +1,27 @@
+From b8ade6b5ba72f8cfad2ef9fcc70c809546e99bf6 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:07 -0500
+Subject: [PATCH 086/291] arm64: dts: mediatek: sycamore: add the MT6377 RTC
+
+---
+ arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index ec7b9f103fb8..27132c4fdf3f 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -179,6 +179,10 @@ mt6377_vemc: vemc {
+ 				regulator-always-on;
+ 			};
+ 		};
++
++		rtc {
++			compatible = "mediatek,mt6377-rtc";
++		};
+ 	};
+ };
+ 
+-- 
+2.56.1
+

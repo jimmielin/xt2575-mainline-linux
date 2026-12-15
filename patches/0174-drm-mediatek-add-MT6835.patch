@@ -1,0 +1,97 @@
+From 276ac11f3c44ca00f8dc0a46a86fc936e3d094a3 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:11 -0500
+Subject: [PATCH 174/291] drm/mediatek: add MT6835
+
+Main path OVL1_2L -> OVL0 -> RDMA0 -> C3D0 -> COLOR0 -> CCORR0 -> AAL0 -> GAMMA0 -> POSTMASK0 -> DITHER0 -> DSC0 -> DSI0 -> PWM0, and the compatibles without an older fallback. The backlight PWM ends the path as on MT8173 and MT2712: its registers are double-buffered and only take effect at the mutex's start of frame, so it has to be a mutex module.
+---
+ drivers/gpu/drm/mediatek/mtk_drm_drv.c | 45 ++++++++++++++++++++++++++
+ 1 file changed, 45 insertions(+)
+
+diff --git a/drivers/gpu/drm/mediatek/mtk_drm_drv.c b/drivers/gpu/drm/mediatek/mtk_drm_drv.c
+index 39669e3da876..bdf9c7578b4e 100644
+--- a/drivers/gpu/drm/mediatek/mtk_drm_drv.c
++++ b/drivers/gpu/drm/mediatek/mtk_drm_drv.c
+@@ -159,6 +159,31 @@ static const unsigned int mt8183_mtk_ddp_ext[] = {
+ 	DDP_COMPONENT_DPI0,
+ };
+ 
++/*
++ * OVL1_2L blends into OVL0's background input; C3D runs in relay mode; DSC
++ * compresses the stream for the DSI panel.
++ */
++static const unsigned int mt6835_mtk_ddp_main[] = {
++	DDP_COMPONENT_OVL_2L1,
++	DDP_COMPONENT_OVL0,
++	DDP_COMPONENT_RDMA0,
++	DDP_COMPONENT_C3D0,
++	DDP_COMPONENT_COLOR0,
++	DDP_COMPONENT_CCORR,
++	DDP_COMPONENT_AAL0,
++	DDP_COMPONENT_GAMMA,
++	DDP_COMPONENT_POSTMASK0,
++	DDP_COMPONENT_DITHER0,
++	DDP_COMPONENT_DSC0,
++	DDP_COMPONENT_DSI0,
++	/*
++	 * The backlight PWM's registers are double-buffered and only take
++	 * effect at the mutex's start of frame, so it has to be one of the
++	 * path's mutex modules.
++	 */
++	DDP_COMPONENT_PWM0,
++};
++
+ static const unsigned int mt8186_mtk_ddp_main[] = {
+ 	DDP_COMPONENT_OVL0,
+ 	DDP_COMPONENT_RDMA0,
+@@ -281,6 +306,12 @@ static const struct mtk_mmsys_driver_data mt8183_mmsys_driver_data = {
+ 	.mmsys_dev_num = 1,
+ };
+ 
++static const struct mtk_mmsys_driver_data mt6835_mmsys_driver_data = {
++	.main_path = mt6835_mtk_ddp_main,
++	.main_len = ARRAY_SIZE(mt6835_mtk_ddp_main),
++	.mmsys_dev_num = 1,
++};
++
+ static const struct mtk_mmsys_driver_data mt8186_mmsys_driver_data = {
+ 	.main_path = mt8186_mtk_ddp_main,
+ 	.main_len = ARRAY_SIZE(mt8186_mtk_ddp_main),
+@@ -338,6 +369,8 @@ static const struct of_device_id mtk_drm_of_ids[] = {
+ 	  .data = &mt7623_mmsys_driver_data},
+ 	{ .compatible = "mediatek,mt2712-mmsys",
+ 	  .data = &mt2712_mmsys_driver_data},
++	{ .compatible = "mediatek,mt6835-mmsys",
++	  .data = &mt6835_mmsys_driver_data},
+ 	{ .compatible = "mediatek,mt8167-mmsys",
+ 	  .data = &mt8167_mmsys_driver_data},
+ 	{ .compatible = "mediatek,mt8173-mmsys",
+@@ -704,6 +737,16 @@ static const struct component_master_ops mtk_drm_ops = {
+ };
+ 
+ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
++	{ .compatible = "mediatek,mt6835-disp-c3d",
++	  .data = (void *)MTK_DISP_C3D },
++	{ .compatible = "mediatek,mt6835-disp-dsc",
++	  .data = (void *)MTK_DISP_DSC },
++	{ .compatible = "mediatek,mt6835-disp-mutex",
++	  .data = (void *)MTK_DISP_MUTEX },
++	{ .compatible = "mediatek,mt6835-disp-rdma",
++	  .data = (void *)MTK_DISP_RDMA },
++	{ .compatible = "mediatek,mt6835-dsi",
++	  .data = (void *)MTK_DSI },
+ 	{ .compatible = "mediatek,mt8167-disp-aal",
+ 	  .data = (void *)MTK_DISP_AAL},
+ 	{ .compatible = "mediatek,mt8173-disp-aal",
+@@ -782,6 +825,8 @@ static const struct of_device_id mtk_ddp_comp_dt_ids[] = {
+ 	  .data = (void *)MTK_DISP_POSTMASK },
+ 	{ .compatible = "mediatek,mt2701-disp-pwm",
+ 	  .data = (void *)MTK_DISP_BLS },
++	{ .compatible = "mediatek,mt6835-disp-pwm",
++	  .data = (void *)MTK_DISP_PWM },
+ 	{ .compatible = "mediatek,mt8167-disp-pwm",
+ 	  .data = (void *)MTK_DISP_PWM },
+ 	{ .compatible = "mediatek,mt8173-disp-pwm",
+-- 
+2.56.1
+

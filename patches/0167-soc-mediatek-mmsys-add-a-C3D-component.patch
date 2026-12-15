@@ -1,0 +1,25 @@
+From 1cdbd4f09976723aadcbaba3461bbf441f9c4ead Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:11 -0500
+Subject: [PATCH 167/291] soc: mediatek: mmsys: add a C3D component
+
+MT6835's display path runs through a C3D (3D colour lookup) stage.
+---
+ include/linux/soc/mediatek/mtk-mmsys.h | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/include/linux/soc/mediatek/mtk-mmsys.h b/include/linux/soc/mediatek/mtk-mmsys.h
+index 4885b065b849..dc5bca3e12b9 100644
+--- a/include/linux/soc/mediatek/mtk-mmsys.h
++++ b/include/linux/soc/mediatek/mtk-mmsys.h
+@@ -24,6 +24,7 @@ enum mtk_ddp_comp_id {
+ 	DDP_COMPONENT_AAL0,
+ 	DDP_COMPONENT_AAL1,
+ 	DDP_COMPONENT_BLS,
++	DDP_COMPONENT_C3D0,
+ 	DDP_COMPONENT_CCORR,
+ 	DDP_COMPONENT_COLOR0,
+ 	DDP_COMPONENT_COLOR1,
+-- 
+2.56.1
+

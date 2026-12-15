@@ -1,0 +1,27 @@
+From 75aa9829ea97605e0b70f13e32e5625603f67b31 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:04 -0500
+Subject: [PATCH 039/291] arm64: configs: xt2575: enable the MM8013 fuel gauge
+
+---
+ arch/arm64/configs/xt2575_bringup.config | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index 7198e97c3656..decdabdb5885 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -27,6 +27,10 @@ CONFIG_KEYBOARD_GPIO=y
+ CONFIG_I2C=y
+ CONFIG_I2C_CHARDEV=y
+ CONFIG_I2C_MT65XX=y
++
++# Battery fuel gauge.
++CONFIG_POWER_SUPPLY=y
++CONFIG_FUEL_GAUGE_MM8013=y
+ CONFIG_SMP=y
+ CONFIG_NR_CPUS=8
+ CONFIG_ARM64_4K_PAGES=y
+-- 
+2.56.1
+

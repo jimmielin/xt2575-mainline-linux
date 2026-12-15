@@ -1,0 +1,112 @@
+From b15f7950bcfef96e12b6e342f2db04a18a5696d3 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:05 -0500
+Subject: [PATCH 052/291] dt-bindings: ufs: mediatek,ufs: add MT6835
+
+The MT6835 UFS host is compatible with MT8183's. It has two clocks (core
+and inline crypto), sits in a power domain and has three resets; its
+M-PHY is set up by the boot firmware and has no kernel driver, so phys is
+not required for it.
+---
+ .../devicetree/bindings/ufs/mediatek,ufs.yaml | 60 +++++++++++++++++--
+ 1 file changed, 55 insertions(+), 5 deletions(-)
+
+diff --git a/Documentation/devicetree/bindings/ufs/mediatek,ufs.yaml b/Documentation/devicetree/bindings/ufs/mediatek,ufs.yaml
+index 15c347f5e660..efeb4f1a4fee 100644
+--- a/Documentation/devicetree/bindings/ufs/mediatek,ufs.yaml
++++ b/Documentation/devicetree/bindings/ufs/mediatek,ufs.yaml
+@@ -12,10 +12,14 @@ maintainers:
+ 
+ properties:
+   compatible:
+-    enum:
+-      - mediatek,mt8183-ufshci
+-      - mediatek,mt8192-ufshci
+-      - mediatek,mt8195-ufshci
++    oneOf:
++      - enum:
++          - mediatek,mt8183-ufshci
++          - mediatek,mt8192-ufshci
++          - mediatek,mt8195-ufshci
++      - items:
++          - const: mediatek,mt6835-ufshci
++          - const: mediatek,mt8183-ufshci
+ 
+   clocks:
+     minItems: 1
+@@ -28,9 +32,21 @@ properties:
+   phys:
+     maxItems: 1
+ 
++  power-domains:
++    maxItems: 1
++
+   reg:
+     maxItems: 1
+ 
++  resets:
++    maxItems: 3
++
++  reset-names:
++    items:
++      - const: unipro_rst
++      - const: crypto_rst
++      - const: hci_rst
++
+   vcc-supply: true
+ 
+   mediatek,ufs-disable-mcq:
+@@ -41,7 +57,6 @@ required:
+   - compatible
+   - clocks
+   - clock-names
+-  - phys
+   - reg
+   - vcc-supply
+ 
+@@ -70,7 +85,42 @@ allOf:
+             - const: unipro_mp_bclk
+             - const: ufs_tx_symbol
+             - const: ufs_mem_sub
++
++  - if:
++      properties:
++        compatible:
++          contains:
++            const: mediatek,mt6835-ufshci
++    then:
++      properties:
++        clocks:
++          minItems: 2
++          maxItems: 2
++        clock-names:
++          items:
++            - const: ufs
++            - const: ufs_aes
++      required:
++        - power-domains
++        - resets
++        - reset-names
+     else:
++      required:
++        - phys
++
++  - if:
++      properties:
++        compatible:
++          contains:
++            enum:
++              - mediatek,mt8183-ufshci
++              - mediatek,mt8192-ufshci
++      not:
++        properties:
++          compatible:
++            contains:
++              const: mediatek,mt6835-ufshci
++    then:
+       properties:
+         clocks:
+           maxItems: 1
+-- 
+2.56.1
+

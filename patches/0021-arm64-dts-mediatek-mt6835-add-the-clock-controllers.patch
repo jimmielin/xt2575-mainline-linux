@@ -1,0 +1,106 @@
+From ce3da633020ff5529e686c9e0cfd1a023615862e Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:03 -0500
+Subject: [PATCH 021/291] arm64: dts: mediatek: mt6835: add the clock
+ controllers
+
+Add the 32 kHz and ULPOSC root clocks and the apmixedsys, topckgen,
+infracfg_ao, pericfg_ao and vlpckgen clock controllers, and give the USB
+controller its real clocks.
+---
+ arch/arm64/boot/dts/mediatek/mt6835.dtsi | 54 +++++++++++++++++++++---
+ 1 file changed, 48 insertions(+), 6 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835.dtsi b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+index 18b6c2972adf..52c7c5515ba1 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835.dtsi
++++ b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+@@ -5,6 +5,7 @@
+  * Copyright (c) 2026 Haipeng Lin <jimmie.lin@gmail.com>
+  */
+ 
++#include <dt-bindings/clock/mediatek,mt6835-clock.h>
+ #include <dt-bindings/interrupt-controller/arm-gic.h>
+ #include <dt-bindings/interrupt-controller/irq.h>
+ #include <dt-bindings/phy/phy.h>
+@@ -31,6 +32,21 @@ clk13m: oscillator-13m {
+ 		clock-output-names = "clk13m";
+ 	};
+ 
++	clk32k: oscillator-32k {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <32768>;
++		clock-output-names = "clk32k";
++	};
++
++	/* On-chip oscillator, calibrated by the bootloader. */
++	ulposc: oscillator-ulposc {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <260000000>;
++		clock-output-names = "ulposc";
++	};
++
+ 	cpus {
+ 		#address-cells = <1>;
+ 		#size-cells = <0>;
+@@ -412,17 +428,37 @@ ppi_cluster1: interrupt-partition-1 {
+ 			};
+ 		};
+ 
+-		/*
+-		 * The controller's clocks (pericfg_ao USB gates and their
+-		 * topckgen parents) have no driver yet. The bootloader leaves
+-		 * them running, so the node lists none for now; the driver
+-		 * treats every clock as optional.
+-		 */
++		topckgen: clock-controller@10000000 {
++			compatible = "mediatek,mt6835-topckgen", "syscon";
++			reg = <0 0x10000000 0 0x1000>;
++			#clock-cells = <1>;
++		};
++
++		infracfg_ao: clock-controller@10001000 {
++			compatible = "mediatek,mt6835-infracfg-ao", "syscon";
++			reg = <0 0x10001000 0 0x1000>;
++			#clock-cells = <1>;
++		};
++
++		apmixedsys: clock-controller@1000c000 {
++			compatible = "mediatek,mt6835-apmixedsys", "syscon";
++			reg = <0 0x1000c000 0 0x1000>;
++			#clock-cells = <1>;
++		};
++
++		pericfg_ao: clock-controller@11036000 {
++			compatible = "mediatek,mt6835-pericfg-ao", "syscon";
++			reg = <0 0x11036000 0 0x1000>;
++			#clock-cells = <1>;
++		};
++
+ 		ssusb: usb@11201000 {
+ 			compatible = "mediatek,mt6835-mtu3", "mediatek,mtu3";
+ 			reg = <0 0x11201000 0 0x2e00>, <0 0x11203e00 0 0x100>;
+ 			reg-names = "mac", "ippc";
+ 			interrupts = <GIC_SPI 384 IRQ_TYPE_LEVEL_HIGH 0>;
++			clocks = <&pericfg_ao CLK_PERAO_USB_SYS>, <&clk26m>;
++			clock-names = "sys_ck", "ref_ck";
+ 			phys = <&u2port0 PHY_TYPE_USB2>;
+ 			maximum-speed = "high-speed";
+ 			/* VBUS is not routed to the controller. */
+@@ -457,5 +493,11 @@ systimer: timer@1c011000 {
+ 			interrupts = <GIC_SPI 249 IRQ_TYPE_LEVEL_HIGH 0>;
+ 			clocks = <&clk13m>;
+ 		};
++
++		vlpckgen: clock-controller@1c013000 {
++			compatible = "mediatek,mt6835-vlpckgen", "syscon";
++			reg = <0 0x1c013000 0 0x1000>;
++			#clock-cells = <1>;
++		};
+ 	};
+ };
+-- 
+2.56.1
+

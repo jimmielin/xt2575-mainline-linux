@@ -1,0 +1,360 @@
+From a3f71dec4ec4f4eef87547bc80ae0d826b77cb60 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sun, 13 Dec 2026 00:13:08 -0500
+Subject: [PATCH 101/291] iio: adc: mt6359-auxadc: report calibrated MT6377
+ temperatures
+
+The MT6377 die (chip) and VCORE/VPROC/VGPU buck temperature sensors are
+diodes whose voltage falls by about 1.863 mV per degree Celsius from a
+reading trimmed at a known temperature. The efuse holds, in five 16-bit
+words, a calibration-enable bit, the trim temperature in half degrees,
+an optional slope adjustment and the trimmed reading of each sensor;
+untrimmed parts use nominal values.
+
+Read that cell at probe when it is described and report the four
+sensors as processed channels in millidegrees Celsius, next to the raw
+readings, so that they can feed thermal zones through
+generic-adc-thermal. Without the cell only the raw readings remain.
+
+Tested on a Motorola moto pad 2026: idle readings of 29-33 degC against
+28-30 degC from the SoC's LVTS sensors; under full CPU load the die
+sensor rises to 39 degC and the buck sensors by 5-6 degC.
+---
+ drivers/iio/adc/mt6359-auxadc.c | 206 +++++++++++++++++++++++++++++++-
+ 1 file changed, 200 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/iio/adc/mt6359-auxadc.c b/drivers/iio/adc/mt6359-auxadc.c
+index 6476e455430b..30fcb502d10c 100644
+--- a/drivers/iio/adc/mt6359-auxadc.c
++++ b/drivers/iio/adc/mt6359-auxadc.c
+@@ -11,11 +11,15 @@
+ #include <linux/bits.h>
+ #include <linux/cleanup.h>
+ #include <linux/delay.h>
++#include <linux/math64.h>
+ #include <linux/module.h>
++#include <linux/nvmem-consumer.h>
+ #include <linux/platform_device.h>
+ #include <linux/property.h>
+ #include <linux/regmap.h>
+ #include <linux/types.h>
++#include <linux/unaligned.h>
++#include <linux/units.h>
+ 
+ #include <linux/iio/iio.h>
+ 
+@@ -47,6 +51,27 @@
+ #define MT6359_IMP0_CONV_EN		BIT(0)
+ #define MT6359_IMP1_IRQ_RDY		BIT(15)
+ 
++/*
++ * The PMIC temperature sensors are diodes: their voltage drops by about
++ * 1.863 mV per degree Celsius from a value trimmed at a known temperature.
++ */
++#define PMIC_TEMP_SLOPE_UV_PER_C	1863
++#define PMIC_TEMP_NUM_SENSORS		4
++
++/* MT6377 temperature calibration, 5 little-endian 16-bit words */
++#define MT6377_TEMP_CAL_LEN		10
++#define MT6377_TEMP_CAL_EN		BIT(0)
++#define MT6377_TEMP_CAL_DEGC		GENMASK(6, 1)
++#define MT6377_TEMP_CAL_SLOPE_SIGN	BIT(8)
++#define MT6377_TEMP_CAL_SLOPE		GENMASK(14, 9)
++#define MT6377_TEMP_CAL_SLOPE_VALID	BIT(15)
++#define MT6377_TEMP_CAL_VTS		GENMASK(12, 0)
++#define MT6377_TEMP_DEF_VTS		1600
++#define MT6377_TEMP_DEF_DEGC		50	/* half degrees: 25 °C */
++#define MT6377_TEMP_MIN_DEGC		38
++#define MT6377_TEMP_MAX_DEGC		60
++#define MT6377_TEMP_FALLBACK_DEGC	53
++
+ #define MT6363_EXT_CHAN_MASK		GENMASK(2, 0)
+ #define MT6363_EXT_PURES_MASK		GENMASK(4, 3)
+   #define MT6363_PULLUP_RES_100K	0
+@@ -99,6 +124,18 @@ enum mtk_pmic_auxadc_channels {
+ 	PMIC_AUXADC_CHAN_MAX
+ };
+ 
++/**
++ * struct mtk_pmic_temp_cal - PMIC temperature sensor calibration
++ * @vts:           ADC reading of each sensor at the trim temperature
++ * @half_degc:     Trim temperature in half degrees Celsius
++ * @slope_uv:      Voltage drop per degree Celsius, in microvolts
++ */
++struct mtk_pmic_temp_cal {
++	u16 vts[PMIC_TEMP_NUM_SENSORS];
++	u8 half_degc;
++	u16 slope_uv;
++};
++
+ /**
+  * struct mt6359_auxadc - Main driver structure
+  * @dev:           Device pointer
+@@ -106,6 +143,8 @@ enum mtk_pmic_auxadc_channels {
+  * @chip_info:     PMIC specific chip info
+  * @lock:          Mutex to serialize AUXADC reading vs configuration
+  * @timed_out:     Signals whether the last read timed out
++ * @has_temp_cal:  Whether @temp_cal holds the calibration
++ * @temp_cal:      Temperature sensor calibration
+  */
+ struct mt6359_auxadc {
+ 	struct device *dev;
+@@ -113,6 +152,8 @@ struct mt6359_auxadc {
+ 	const struct mtk_pmic_auxadc_info *chip_info;
+ 	struct mutex lock;
+ 	bool timed_out;
++	bool has_temp_cal;
++	struct mtk_pmic_temp_cal temp_cal;
+ };
+ 
+ /**
+@@ -152,6 +193,8 @@ struct mtk_pmic_auxadc_chan {
+  * @is_spmi:        Defines whether this PMIC communicates over SPMI
+  * @no_reset:       If true, this PMIC does not support ADC reset
+  * @read_imp:       Callback to read impedance channels
++ * @temp_cal_len:   Length of the temperature calibration nvmem cell
++ * @parse_temp_cal: Callback to decode the temperature calibration
+  */
+ struct mtk_pmic_auxadc_info {
+ 	const char *model_name;
+@@ -166,6 +209,8 @@ struct mtk_pmic_auxadc_info {
+ 	bool no_reset;
+ 	int (*read_imp)(struct mt6359_auxadc *adc_dev,
+ 			const struct iio_chan_spec *chan, int *vbat, int *ibat);
++	u8 temp_cal_len;
++	void (*parse_temp_cal)(const u8 *buf, struct mtk_pmic_temp_cal *cal);
+ };
+ 
+ #define MTK_PMIC_ADC_EXT_CHAN(_ch_idx, _req_idx, _req_bit, _rdy_idx, _rdy_bit,	\
+@@ -188,7 +233,8 @@ struct mtk_pmic_auxadc_info {
+ 	MTK_PMIC_ADC_EXT_CHAN(_ch_idx, _req_idx, _req_bit, _rdy_idx, _rdy_bit,	\
+ 			      -1, 0, 0, _samples, _rnum, _rdiv)
+ 
+-#define MTK_PMIC_IIO_CHAN(_model, _name, _ch_idx, _adc_idx, _nbits, _ch_type)	\
++#define MTK_PMIC_IIO_CHAN_INFO(_model, _name, _ch_idx, _adc_idx, _nbits,	\
++			       _ch_type, _info)					\
+ {										\
+ 	.type = _ch_type,							\
+ 	.channel = _model##_AUXADC_##_ch_idx,					\
+@@ -202,9 +248,20 @@ struct mtk_pmic_auxadc_info {
+ 		.endianness = IIO_CPU						\
+ 	},									\
+ 	.indexed = 1,								\
+-	.info_mask_separate = BIT(IIO_CHAN_INFO_RAW) | BIT(IIO_CHAN_INFO_SCALE)	\
++	.info_mask_separate = _info						\
+ }
+ 
++#define MTK_PMIC_IIO_CHAN(_model, _name, _ch_idx, _adc_idx, _nbits, _ch_type)	\
++	MTK_PMIC_IIO_CHAN_INFO(_model, _name, _ch_idx, _adc_idx, _nbits,	\
++			       _ch_type,					\
++			       BIT(IIO_CHAN_INFO_RAW) | BIT(IIO_CHAN_INFO_SCALE))
++
++/* A calibrated temperature sensor, reported in millidegrees Celsius */
++#define MTK_PMIC_IIO_TEMP_CHAN(_model, _name, _ch_idx, _adc_idx, _nbits)	\
++	MTK_PMIC_IIO_CHAN_INFO(_model, _name, _ch_idx, _adc_idx, _nbits,	\
++			       IIO_TEMP,					\
++			       BIT(IIO_CHAN_INFO_RAW) | BIT(IIO_CHAN_INFO_PROCESSED))
++
+ static const struct iio_chan_spec mt6357_auxadc_channels[] = {
+ 	MTK_PMIC_IIO_CHAN(MT6357, bat_adc, BATADC, 0, 15, IIO_RESISTANCE),
+ 	MTK_PMIC_IIO_CHAN(MT6357, isense, ISENSE, 1, 12, IIO_CURRENT),
+@@ -608,10 +665,10 @@ static const struct iio_chan_spec mt6377_auxadc_channels[] = {
+ 	MTK_PMIC_IIO_CHAN(MT6377, bat_adc, BATADC, 0, 15, IIO_RESISTANCE),
+ 	MTK_PMIC_IIO_CHAN(MT6377, cdt_v, VCDT, 2, 12, IIO_TEMP),
+ 	MTK_PMIC_IIO_CHAN(MT6377, batt_temp, BAT_TEMP, 3, 12, IIO_TEMP),
+-	MTK_PMIC_IIO_CHAN(MT6377, chip_temp, CHIP_TEMP, 4, 12, IIO_TEMP),
+-	MTK_PMIC_IIO_CHAN(MT6377, vcore_temp, VCORE_TEMP, 29, 12, IIO_TEMP),
+-	MTK_PMIC_IIO_CHAN(MT6377, vproc_temp, VPROC_TEMP, 30, 12, IIO_TEMP),
+-	MTK_PMIC_IIO_CHAN(MT6377, vgpu_temp, VGPU_TEMP, 31, 12, IIO_TEMP),
++	MTK_PMIC_IIO_TEMP_CHAN(MT6377, chip_temp, CHIP_TEMP, 4, 12),
++	MTK_PMIC_IIO_TEMP_CHAN(MT6377, vcore_temp, VCORE_TEMP, 29, 12),
++	MTK_PMIC_IIO_TEMP_CHAN(MT6377, vproc_temp, VPROC_TEMP, 30, 12),
++	MTK_PMIC_IIO_TEMP_CHAN(MT6377, vgpu_temp, VGPU_TEMP, 31, 12),
+ 	MTK_PMIC_IIO_CHAN(MT6377, accdet, ACCDET, 5, 12, IIO_VOLTAGE),
+ 	MTK_PMIC_IIO_CHAN(MT6377, hpofs_cal, HPOFS_CAL, 9, 15, IIO_VOLTAGE),
+ 	MTK_PMIC_IIO_CHAN(MT6377, vbif, VBIF, 11, 12, IIO_VOLTAGE),
+@@ -639,6 +696,40 @@ static const u16 mt6377_auxadc_regs[] = {
+ 	[PMIC_AUXADC_IMP1]	= 0x1209,
+ };
+ 
++static void mt6377_parse_temp_cal(const u8 *buf, struct mtk_pmic_temp_cal *cal)
++{
++	u16 w0 = get_unaligned_le16(buf);
++	unsigned int slope = 0;
++	int i;
++
++	if (!(w0 & MT6377_TEMP_CAL_EN)) {
++		/* Untrimmed part: the nominal values */
++		for (i = 0; i < PMIC_TEMP_NUM_SENSORS; i++)
++			cal->vts[i] = MT6377_TEMP_DEF_VTS;
++		cal->half_degc = MT6377_TEMP_DEF_DEGC;
++		cal->slope_uv = PMIC_TEMP_SLOPE_UV_PER_C;
++		return;
++	}
++
++	for (i = 0; i < PMIC_TEMP_NUM_SENSORS; i++)
++		cal->vts[i] = FIELD_GET(MT6377_TEMP_CAL_VTS,
++					get_unaligned_le16(buf + 2 * (i + 1)));
++
++	cal->half_degc = FIELD_GET(MT6377_TEMP_CAL_DEGC, w0);
++	if (cal->half_degc < MT6377_TEMP_MIN_DEGC ||
++	    cal->half_degc > MT6377_TEMP_MAX_DEGC)
++		cal->half_degc = MT6377_TEMP_FALLBACK_DEGC;
++
++	/* The slope trim only applies to parts that flag it as valid */
++	if (w0 & MT6377_TEMP_CAL_SLOPE_VALID)
++		slope = FIELD_GET(MT6377_TEMP_CAL_SLOPE, w0);
++
++	if (w0 & MT6377_TEMP_CAL_SLOPE_SIGN)
++		cal->slope_uv = PMIC_TEMP_SLOPE_UV_PER_C - slope;
++	else
++		cal->slope_uv = PMIC_TEMP_SLOPE_UV_PER_C + slope;
++}
++
+ static const struct mtk_pmic_auxadc_info mt6377_chip_info = {
+ 	.model_name = "MT6377",
+ 	.channels = mt6377_auxadc_channels,
+@@ -648,6 +739,8 @@ static const struct mtk_pmic_auxadc_info mt6377_chip_info = {
+ 	.is_spmi = true,
+ 	.no_reset = true,
+ 	.vref_mV = 1840,
++	.temp_cal_len = MT6377_TEMP_CAL_LEN,
++	.parse_temp_cal = mt6377_parse_temp_cal,
+ };
+ 
+ static void mt6359_auxadc_reset(struct mt6359_auxadc *adc_dev)
+@@ -800,6 +893,50 @@ static int mt6359_auxadc_read_adc(struct mt6359_auxadc *adc_dev,
+ 	return 0;
+ }
+ 
++static int mtk_pmic_temp_sensor_index(const struct iio_chan_spec *chan)
++{
++	switch (chan->scan_index) {
++	case PMIC_AUXADC_CHAN_CHIP_TEMP:
++		return 0;
++	case PMIC_AUXADC_CHAN_VCORE_TEMP:
++		return 1;
++	case PMIC_AUXADC_CHAN_VPROC_TEMP:
++		return 2;
++	case PMIC_AUXADC_CHAN_VGPU_TEMP:
++		return 3;
++	default:
++		return -EINVAL;
++	}
++}
++
++/*
++ * The sensor voltage falls linearly with temperature: from the trimmed
++ * reading at the trim temperature, every slope_uv microvolts less is one
++ * degree more.
++ */
++static int mtk_pmic_raw_to_millicelsius(struct mt6359_auxadc *adc_dev,
++					const struct iio_chan_spec *chan,
++					int raw, int *val)
++{
++	const struct mtk_pmic_temp_cal *cal = &adc_dev->temp_cal;
++	int idx = mtk_pmic_temp_sensor_index(chan);
++	s64 delta;
++
++	if (idx < 0)
++		return idx;
++
++	/*
++	 * One LSB is vref / 2^bits millivolts; scaling the millivolts by
++	 * MICRO and dividing by the microvolts per degree gives millidegrees.
++	 */
++	delta = (s64)(cal->vts[idx] - raw) * adc_dev->chip_info->vref_mV *
++		(s64)MICRO;
++
++	*val = cal->half_degc * 500 +
++	       div_s64(delta, cal->slope_uv << chan->scan_type.realbits);
++	return 0;
++}
++
+ static int mt6359_auxadc_read_label(struct iio_dev *indio_dev,
+ 				    const struct iio_chan_spec *chan, char *label)
+ {
+@@ -826,6 +963,9 @@ static int mt6359_auxadc_read_raw(struct iio_dev *indio_dev,
+ 		return IIO_VAL_INT;
+ 	}
+ 
++	if (mask == IIO_CHAN_INFO_PROCESSED && !adc_dev->has_temp_cal)
++		return -ENODATA;
++
+ 	scoped_guard(mutex, &adc_dev->lock) {
+ 		switch (chan->scan_index) {
+ 		case PMIC_AUXADC_CHAN_IBAT:
+@@ -862,9 +1002,59 @@ static int mt6359_auxadc_read_raw(struct iio_dev *indio_dev,
+ 	}
+ 	adc_dev->timed_out = false;
+ 
++	if (mask == IIO_CHAN_INFO_PROCESSED) {
++		ret = mtk_pmic_raw_to_millicelsius(adc_dev, chan, *val, val);
++		if (ret)
++			return ret;
++	}
++
+ 	return IIO_VAL_INT;
+ }
+ 
++static int mt6359_auxadc_get_temp_cal(struct mt6359_auxadc *adc_dev)
++{
++	const struct mtk_pmic_auxadc_info *cinfo = adc_dev->chip_info;
++	struct mtk_pmic_temp_cal *cal = &adc_dev->temp_cal;
++	struct device *dev = adc_dev->dev;
++	struct nvmem_cell *cell;
++	size_t len;
++	u8 *buf;
++
++	if (!cinfo->parse_temp_cal)
++		return 0;
++
++	cell = devm_nvmem_cell_get(dev, "temperature-calibration");
++	if (IS_ERR(cell)) {
++		/* Without calibration only the raw readings are available */
++		if (PTR_ERR(cell) == -ENOENT)
++			return 0;
++		return dev_err_probe(dev, PTR_ERR(cell),
++				     "cannot get the temperature calibration\n");
++	}
++
++	buf = nvmem_cell_read(cell, &len);
++	if (IS_ERR(buf))
++		return dev_err_probe(dev, PTR_ERR(buf),
++				     "cannot read the temperature calibration\n");
++
++	if (len != cinfo->temp_cal_len) {
++		kfree(buf);
++		return dev_err_probe(dev, -EINVAL,
++				     "temperature calibration is %zu bytes, expected %u\n",
++				     len, cinfo->temp_cal_len);
++	}
++
++	cinfo->parse_temp_cal(buf, cal);
++	kfree(buf);
++
++	dev_dbg(dev, "temperature calibration: vts %u %u %u %u, %u.%u C, %u uV/C\n",
++		cal->vts[0], cal->vts[1], cal->vts[2], cal->vts[3],
++		cal->half_degc / 2, (cal->half_degc & 1) * 5, cal->slope_uv);
++
++	adc_dev->has_temp_cal = true;
++	return 0;
++}
++
+ static const struct iio_info mt6359_auxadc_iio_info = {
+ 	.read_label = mt6359_auxadc_read_label,
+ 	.read_raw = mt6359_auxadc_read_raw,
+@@ -918,6 +1108,10 @@ static int mt6359_auxadc_probe(struct platform_device *pdev)
+ 
+ 	mt6359_auxadc_reset(adc_dev);
+ 
++	ret = mt6359_auxadc_get_temp_cal(adc_dev);
++	if (ret)
++		return ret;
++
+ 	indio_dev->name = adc_dev->chip_info->model_name;
+ 	indio_dev->info = &mt6359_auxadc_iio_info;
+ 	indio_dev->modes = INDIO_DIRECT_MODE;
+-- 
+2.56.1
+

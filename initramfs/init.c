@@ -13,8 +13,8 @@
  * previous boot's pstore console; with "xtbars=1", draw colour bars to
  * check the framebuffer's pixel format; bring up the USB serial gadget (below); send
  * a heartbeat every 15 s for "xthold=" seconds (kernel command line,
- * default 120); then restart. The kernel's escape driver makes that restart
- * land in fastboot.
+ * default 120); then restart with the "bootloader" command, which the
+ * kernel's escape driver turns into a fastboot landing.
  *
  * USB: there is no clock driver yet, so the USB controller only works if
  * the bootloader left its clocks running, and touching it with a clock
@@ -32,6 +32,12 @@
  * the same port (as a login shell, so /etc/profile applies); leaving ash
  * returns to the command shell. The command shell stays the default because
  * the host scripts drive it line by line.
+ *
+ * Self-test: with "xtcheck=1", init checks CPUs, idle states, timers,
+ * cpufreq, watchdog, PMUs and caches at 50 s of uptime and restarts into
+ * fastboot at 70 s if all pass, or 20 s later per number of the first
+ * failing check (see xtcheck()). This reports through the USB timeline on
+ * a device tree that gives no console at all.
  *
  * Root filesystem: with "xtroot=<GPT partition name>", init waits
  * "xtrootwait=" seconds (default 10) for the command shell's "stay", then
@@ -91,7 +97,14 @@ typedef long ssize_t;
 
 #define REBOOT_MAGIC1	0xfee1dead
 #define REBOOT_MAGIC2	672274793
-#define REBOOT_RESTART	0x01234567
+#define REBOOT_RESTART2	0xa1b2c3d4
+
+/*
+ * Every restart init makes asks for the bootloader: the escape driver turns
+ * a plain orderly restart into a normal boot, which would bring this same
+ * slot A image straight back.
+ */
+static void restart_to_fastboot(void);
 
 static long sc6(long n, long a, long b, long c, long d, long e, long f)
 {
@@ -110,6 +123,12 @@ static long sc6(long n, long a, long b, long c, long d, long e, long f)
 	return x0;
 }
 #define sc(n, a, b, c) sc6(n, (long)(a), (long)(b), (long)(c), 0, 0, 0)
+
+static void restart_to_fastboot(void)
+{
+	sc6(SYS_reboot, REBOOT_MAGIC1, REBOOT_MAGIC2, REBOOT_RESTART2,
+	    (long)"bootloader", 0, 0);
+}
 
 /* The compiler may emit calls to these even when freestanding. */
 void *memset(void *d, int c, size_t n)
@@ -1076,7 +1095,7 @@ static void sh_exec(char *line)
 	} else if (sprefix(argv[0], "reboot")) {
 		out("restarting\n");
 		sc(SYS_sync, 0, 0, 0);
-		sc6(SYS_reboot, REBOOT_MAGIC1, REBOOT_MAGIC2, REBOOT_RESTART, 0, 0, 0);
+		restart_to_fastboot();
 	} else
 		out("unknown command or bad argument; try help\n");
 }
@@ -1313,6 +1332,82 @@ static int find_partition(const char *name, char *dev, size_t cap)
 	return found;
 }
 
+/* True if the file reads back as exactly "want" plus an optional newline. */
+static int file_is(const char *path, const char *want)
+{
+	long n = readfile(path);
+
+	if (n > 0 && filebuf[n - 1] == '\n')
+		filebuf[--n] = 0;
+	if (n < 0)
+		return 0;
+	for (long i = 0; ; i++) {
+		if (filebuf[i] != want[i])
+			return 0;
+		if (!want[i])
+			return 1;
+	}
+}
+
+/* True if the file can be read and holds a number above zero. */
+static int file_positive(const char *path)
+{
+	unsigned long v;
+
+	return readfile(path) > 0 && parse_num_prefix(filebuf, &v) && v > 0;
+}
+
+/*
+ * "xtcheck=1": self-test for a device tree that leaves the tablet without a
+ * console (no USB, no display). Returns 0 if every check passes, otherwise
+ * the number of the first failing one; the caller encodes that in the time
+ * until the restart into fastboot, which the host can see on USB. Run it
+ * once the firmware allows CPU idle (40 s after power-on).
+ */
+static unsigned long xtcheck(void)
+{
+	static const char *const names[] = {
+		"all eight CPUs online",
+		"system timer is the broadcast timer",
+		"PSCI idle states described",
+		"CPUs have entered idle states",
+		"cpufreq policies for both clusters",
+		"TOPRGU watchdog registered",
+		"PMUs for both clusters",
+		"cache geometry from the DT",
+		"booted the minimal DT (no topckgen node)",
+	};
+	int ok[9];
+	unsigned long i;
+
+	ok[0] = file_is("/sys/devices/system/cpu/online", "0-7");
+	ok[1] = file_is("/sys/devices/system/clockevents/broadcast/current_device",
+			"mtk-clkevt");
+	ok[2] = file_is("/sys/devices/system/cpu/cpu0/cpuidle/state2/name",
+			"cluster-off-l") &&
+		file_is("/sys/devices/system/cpu/cpu6/cpuidle/state2/name",
+			"cluster-off-b");
+	ok[3] = file_positive("/sys/devices/system/cpu/cpu0/cpuidle/state1/usage") &&
+		file_positive("/sys/devices/system/cpu/cpu6/cpuidle/state1/usage");
+	ok[4] = file_positive("/sys/devices/system/cpu/cpufreq/policy0/cpuinfo_max_freq") &&
+		file_positive("/sys/devices/system/cpu/cpufreq/policy6/cpuinfo_max_freq");
+	ok[5] = file_is("/sys/class/watchdog/watchdog0/identity", "mtk-wdt");
+	ok[6] = readfile("/sys/bus/event_source/devices/armv8_cortex_a55/type") > 0 &&
+		readfile("/sys/bus/event_source/devices/armv8_cortex_a76/type") > 0;
+	ok[7] = file_is("/sys/devices/system/cpu/cpu0/cache/index2/size", "128K") &&
+		file_is("/sys/devices/system/cpu/cpu6/cache/index2/size", "256K") &&
+		file_is("/sys/devices/system/cpu/cpu6/cache/index3/shared_cpu_list", "0-7");
+	ok[8] = file_is("/proc/device-tree/compatible", "lenovo,sycamore") &&
+		readfile("/proc/device-tree/soc/clock-controller@10000000/compatible") < 0;
+
+	for (i = 0; i < 9; i++)
+		logs(ok[i] ? "xtcheck: pass: " : "xtcheck: FAIL: ", names[i]);
+	for (i = 0; i < 9; i++)
+		if (!ok[i])
+			return i + 1;
+	return 0;
+}
+
 /*
  * With "xtroot=<GPT partition name>", wait "xtrootwait=" seconds (default
  * 10) for a "stay" from the command shell, load the UFS drivers, mount the
@@ -1398,7 +1493,7 @@ static void switch_root(const char *part, unsigned long wait)
 	/* Only reached if busybox could not be run at all. */
 	logu("root: switch_root failed, errno ", -r, "; restarting");
 	sc(SYS_sync, 0, 0, 0);
-	sc6(SYS_reboot, REBOOT_MAGIC1, REBOOT_MAGIC2, REBOOT_RESTART, 0, 0, 0);
+	restart_to_fastboot();
 	for (;;)
 		sleep_s(3600);
 
@@ -1410,7 +1505,7 @@ int main(int argc, char **argv, char **envp)
 {
 	unsigned long hold = 120, t, deadline;
 	const char *usbmode = 0, *root = 0;
-	unsigned long rootwait = 10;
+	unsigned long rootwait = 10, check = 0;
 	int i;
 
 	(void)argc;
@@ -1441,6 +1536,8 @@ int main(int argc, char **argv, char **envp)
 			root = envp[i] + 7;
 		else if (sprefix(envp[i], "xtrootwait="))
 			rootwait = parse_u(envp[i] + 11, rootwait);
+		else if (sprefix(envp[i], "xtcheck="))
+			check = parse_u(envp[i] + 8, 0);
 
 	busybox_install();
 
@@ -1488,6 +1585,16 @@ int main(int argc, char **argv, char **envp)
 	 * command replaces it by writing a new one to HOLD_FILE.
 	 */
 	deadline = uptime_s() + hold;
+	if (check) {
+		unsigned long fail;
+
+		while (uptime_s() < 50)
+			sleep_s(1);
+		fail = xtcheck();
+		deadline = 70 + 20 * fail;
+		logu("xtcheck: first failure ", fail, " (0: none)");
+		logu("xtcheck: restarting at uptime ", deadline, " s");
+	}
 	for (t = 0;; t++) {
 		unsigned long now, v;
 
@@ -1517,7 +1624,7 @@ int main(int argc, char **argv, char **envp)
 
 	logs("restarting now", 0);
 	sc(SYS_sync, 0, 0, 0);
-	sc6(SYS_reboot, REBOOT_MAGIC1, REBOOT_MAGIC2, REBOOT_RESTART, 0, 0, 0);
+	restart_to_fastboot();
 	logs("reboot() returned; idling", 0);
 	for (;;)
 		sleep_s(3600);

@@ -41,7 +41,8 @@ is missing from the kernel DTB:
 |---|---|
 | `mediatek,scp` and `mediatek,vcp` nodes with `status = "okay"` | `dtbo/sycamore-lk.dtso`, merged in by `mkimages.sh` with `fdtoverlay` |
 | nodes named `emicen`, `emimpu` and `emiisu` (LK fills in their properties) | the same overlay |
-| a `/product_region` node, for Lenovo's sales-region check (without it, LK powers the tablet off on battery; on USB power it restarts into its charging mode, which skips the check and still boots the kernel, hiding the problem) | the board DTS for now; it may move to the overlay before upstreaming |
+| a `/product_region` node, for Lenovo's sales-region check (without it, LK powers the tablet off on battery; on USB power it restarts into its charging mode, which skips the check and still boots the kernel, hiding the problem) | the same overlay |
+| `/chosen` and `/reserved-memory` (LK fills in the first and adds its carve-outs to the second; the `dtbo` placeholder targets `/chosen`) | the same overlay |
 | the `vendor_boot` DTB section length minus 64 equals the DTB's `totalsize` exactly | `mkimages.sh` cuts `mkdtboimg`'s page padding |
 | no `/reserved-memory` child overlapping LK's own carve-outs | LK's framebuffer is not described in the DT; `CONFIG_MTK_LK_FB_NOMAP` takes it out of the linear map instead |
 

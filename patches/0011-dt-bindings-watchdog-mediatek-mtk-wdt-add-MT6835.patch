@@ -1,0 +1,31 @@
+From f328464ef85ab6d9201ae9abf60eef23e4438518 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 011/297] dt-bindings: watchdog: mediatek,mtk-wdt: add MT6835
+
+Add the MT6835 (Dimensity 6300) TOPRGU watchdog as a compatible of its
+own.
+
+Its watchdog works as MT6589's, but it can't fall back to
+mediatek,mt6589-wdt, which also describes MT6589's twelve TOPRGU reset
+lines. MediaTek's kernel for MT6835 registers no TOPRGU resets and has no
+reset table for the SoC to take them from, as on MT6833.
+---
+ Documentation/devicetree/bindings/watchdog/mediatek,mtk-wdt.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/watchdog/mediatek,mtk-wdt.yaml b/Documentation/devicetree/bindings/watchdog/mediatek,mtk-wdt.yaml
+index f9b725592c27..7673d9b4346a 100644
+--- a/Documentation/devicetree/bindings/watchdog/mediatek,mtk-wdt.yaml
++++ b/Documentation/devicetree/bindings/watchdog/mediatek,mtk-wdt.yaml
+@@ -24,6 +24,7 @@ properties:
+           - mediatek,mt6589-wdt
+           - mediatek,mt6735-wdt
+           - mediatek,mt6795-wdt
++          - mediatek,mt6835-wdt
+           - mediatek,mt7986-wdt
+           - mediatek,mt7988-wdt
+           - mediatek,mt8167-wdt
+-- 
+2.56.1
+

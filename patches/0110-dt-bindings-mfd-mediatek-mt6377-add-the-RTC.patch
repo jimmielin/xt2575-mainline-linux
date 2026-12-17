@@ -1,0 +1,48 @@
+From 5b5f50254827f8d3968eed5330fe78f82935b76f Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 110/297] dt-bindings: mfd: mediatek,mt6377: add the RTC
+
+The MT6377 has the battery-backed real-time clock of MT6835 devices; describe it as an "rtc" child of the PMIC.
+---
+ .../bindings/mfd/mediatek,mt6377.yaml          | 18 ++++++++++++++++++
+ 1 file changed, 18 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml b/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
+index dcfd0d2651fb..7d32ba2e58d5 100644
+--- a/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
++++ b/Documentation/devicetree/bindings/mfd/mediatek,mt6377.yaml
+@@ -37,6 +37,20 @@ properties:
+     type: object
+     $ref: /schemas/regulator/mediatek,mt6377-regulator.yaml#
+ 
++  rtc:
++    type: object
++    $ref: /schemas/rtc/rtc.yaml#
++    unevaluatedProperties: false
++    description:
++      The real-time clock, battery-backed, which the bootloader also reads.
++
++    properties:
++      compatible:
++        const: mediatek,mt6377-rtc
++
++    required:
++      - compatible
++
+ required:
+   - compatible
+   - reg
+@@ -70,5 +84,9 @@ examples:
+                     regulator-max-microvolt = <3000000>;
+                 };
+             };
++
++            rtc {
++                compatible = "mediatek,mt6377-rtc";
++            };
+         };
+     };
+-- 
+2.56.1
+

@@ -1,0 +1,26 @@
+From 85c6cf20ab788a6085c4f876ac82704ca928e719 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 289/297] arm64: configs: xt2575: enable perf events and the
+ CPU PMUs
+
+---
+ arch/arm64/configs/xt2575_bringup.config | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index 50d5df3cdfe0..f70ce3e62f01 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -367,3 +367,8 @@ CONFIG_NLS=y
+ CONFIG_NLS_CODEPAGE_437=y
+ CONFIG_NLS_ISO8859_1=y
+ CONFIG_NLS_UTF8=y
++
++# CPU performance counters (the Cortex-A55 and Cortex-A76 PMUs), for perf.
++CONFIG_PERF_EVENTS=y
++CONFIG_ARM_PMU=y
++CONFIG_ARM_PMUV3=y
+-- 
+2.56.1
+

@@ -1,0 +1,30 @@
+From e9d12f3dbe578d06ccd5ad05d0493ea093df887e Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 137/297] arm64: dts: mediatek: sycamore: the charger's TS pin
+ has no thermistor
+
+The SC89601D's TS pin reports the normal temperature zone at any
+battery temperature (14 degC with the cool threshold at 20 degC still
+read as normal), as the vendor firmware's disabling of it suggests.
+Mark it ti,no-thermistor.
+---
+ arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 14bc79efcca1..3d7c8f3a77ba 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -201,6 +201,8 @@ charger@6b {
+ 		/* The input current limit comes from input source detection */
+ 		input-voltage-limit-microvolt = <4500000>;
+ 		monitored-battery = <&battery>;
++		/* TS reads "normal" at any temperature: no thermistor on it */
++		ti,no-thermistor;
+ 		/* A 256 us low pulse on each status change or fault */
+ 		interrupts-extended = <&pio 3 IRQ_TYPE_EDGE_FALLING>;
+ 		pinctrl-names = "default";
+-- 
+2.56.1
+

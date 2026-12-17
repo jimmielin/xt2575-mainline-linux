@@ -1,0 +1,25 @@
+From a3c3937fef6dfa154e87132985670fdacd7c8e3f Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 255/297] dt-bindings: display: mediatek: ovl-2l: add MT6835
+
+The MT6835 2-layer OVL block is compatible with the MT8192 one.
+---
+ .../devicetree/bindings/display/mediatek/mediatek,ovl-2l.yaml    | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/display/mediatek/mediatek,ovl-2l.yaml b/Documentation/devicetree/bindings/display/mediatek/mediatek,ovl-2l.yaml
+index ac0d924a451b..2768b8bbeb46 100644
+--- a/Documentation/devicetree/bindings/display/mediatek/mediatek,ovl-2l.yaml
++++ b/Documentation/devicetree/bindings/display/mediatek/mediatek,ovl-2l.yaml
+@@ -26,6 +26,7 @@ properties:
+           - mediatek,mt8192-disp-ovl-2l
+       - items:
+           - enum:
++              - mediatek,mt6835-disp-ovl-2l
+               - mediatek,mt8186-disp-ovl-2l
+           - const: mediatek,mt8192-disp-ovl-2l
+ 
+-- 
+2.56.1
+

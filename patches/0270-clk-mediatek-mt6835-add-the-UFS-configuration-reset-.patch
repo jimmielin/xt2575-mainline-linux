@@ -1,0 +1,124 @@
+From 383155547f32f2c9095e8a0fdae760582d827983 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 270/297] clk: mediatek: mt6835: add the UFS configuration
+ reset controllers
+
+The UFS AO and PDN configuration blocks hold the UFS host's software
+resets: writing a bit at 0x48 asserts a reset and writing it at 0x4c
+deasserts it, which is the MediaTek set/clear reset scheme. The blocks
+have no clock gates that need describing, so register only the reset
+controllers, with the common MediaTek reset code.
+---
+ drivers/clk/mediatek/Kconfig             |  4 +-
+ drivers/clk/mediatek/Makefile            |  3 +-
+ drivers/clk/mediatek/clk-mt6835-ufscfg.c | 68 ++++++++++++++++++++++++
+ 3 files changed, 72 insertions(+), 3 deletions(-)
+ create mode 100644 drivers/clk/mediatek/clk-mt6835-ufscfg.c
+
+diff --git a/drivers/clk/mediatek/Kconfig b/drivers/clk/mediatek/Kconfig
+index c8c0fe61724d..4a491bc7c14a 100644
+--- a/drivers/clk/mediatek/Kconfig
++++ b/drivers/clk/mediatek/Kconfig
+@@ -349,8 +349,8 @@ config COMMON_CLK_MT6835
+ 	help
+ 	  This driver supports MediaTek MT6835 basic clocks: the PLLs
+ 	  (apmixedsys), the clock generators (topckgen, vlpckgen), the
+-	  infracfg_ao and pericfg_ao clock gates and the I2C bus clock gates
+-	  (imp_iic_wrap).
++	  infracfg_ao and pericfg_ao clock gates, the I2C bus clock gates
++	  (imp_iic_wrap) and the UFS host resets (ufscfg).
+ 
+ config COMMON_CLK_MT6835_MFGCFG
+ 	tristate "Clock driver for MediaTek MT6835 mfgcfg"
+diff --git a/drivers/clk/mediatek/Makefile b/drivers/clk/mediatek/Makefile
+index 35dc13782c2e..82c065f050e0 100644
+--- a/drivers/clk/mediatek/Makefile
++++ b/drivers/clk/mediatek/Makefile
+@@ -31,7 +31,8 @@ obj-$(CONFIG_COMMON_CLK_MT6795_VDECSYS) += clk-mt6795-vdecsys.o
+ obj-$(CONFIG_COMMON_CLK_MT6795_VENCSYS) += clk-mt6795-vencsys.o
+ obj-$(CONFIG_COMMON_CLK_MT6835) += clk-mt6835-apmixedsys.o clk-mt6835-topckgen.o \
+ 				   clk-mt6835-vlpckgen.o clk-mt6835-infra_ao.o \
+-				   clk-mt6835-peri_ao.o clk-mt6835-imp_iic_wrap.o
++				   clk-mt6835-peri_ao.o clk-mt6835-imp_iic_wrap.o \
++				   clk-mt6835-ufscfg.o
+ obj-$(CONFIG_COMMON_CLK_MT6835_MFGCFG) += clk-mt6835-mfgcfg.o
+ obj-$(CONFIG_COMMON_CLK_MT6835_MDPSYS) += clk-mt6835-mdpsys.o
+ obj-$(CONFIG_COMMON_CLK_MT6835_MMINFRA) += clk-mt6835-mminfra.o
+diff --git a/drivers/clk/mediatek/clk-mt6835-ufscfg.c b/drivers/clk/mediatek/clk-mt6835-ufscfg.c
+new file mode 100644
+index 000000000000..240477b02459
+--- /dev/null
++++ b/drivers/clk/mediatek/clk-mt6835-ufscfg.c
+@@ -0,0 +1,68 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * MediaTek MT6835 UFS configuration blocks: software resets of the UFS
++ * host. Each block asserts a reset by writing its bit at 0x48 and
++ * deasserts it by writing the same bit at 0x4c.
++ *
++ * Reset bits from MediaTek's MT6835 vendor device tree.
++ */
++#include <dt-bindings/reset/mediatek,mt6835-resets.h>
++
++#include <linux/mod_devicetable.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++
++#include "reset.h"
++
++static u16 ufscfg_rst_ofs[] = { 0x48 };
++
++static u16 ufscfg_ao_rst_idx_map[] = {
++	[MT6835_UFSAO_RST_UFS_UNIPRO] = 1,
++};
++
++static u16 ufscfg_pdn_rst_idx_map[] = {
++	[MT6835_UFSPDN_RST_UFS_CRYPTO] = 2,
++	[MT6835_UFSPDN_RST_UFSHCI] = 1,
++};
++
++static const struct mtk_clk_rst_desc ufscfg_ao_rst_desc = {
++	.version = MTK_RST_SET_CLR,
++	.rst_bank_ofs = ufscfg_rst_ofs,
++	.rst_bank_nr = ARRAY_SIZE(ufscfg_rst_ofs),
++	.rst_idx_map = ufscfg_ao_rst_idx_map,
++	.rst_idx_map_nr = ARRAY_SIZE(ufscfg_ao_rst_idx_map),
++};
++
++static const struct mtk_clk_rst_desc ufscfg_pdn_rst_desc = {
++	.version = MTK_RST_SET_CLR,
++	.rst_bank_ofs = ufscfg_rst_ofs,
++	.rst_bank_nr = ARRAY_SIZE(ufscfg_rst_ofs),
++	.rst_idx_map = ufscfg_pdn_rst_idx_map,
++	.rst_idx_map_nr = ARRAY_SIZE(ufscfg_pdn_rst_idx_map),
++};
++
++static int clk_mt6835_ufscfg_probe(struct platform_device *pdev)
++{
++	return mtk_register_reset_controller_with_dev(&pdev->dev,
++						      of_device_get_match_data(&pdev->dev));
++}
++
++static const struct of_device_id of_match_clk_mt6835_ufscfg[] = {
++	{ .compatible = "mediatek,mt6835-ufscfg-ao", .data = &ufscfg_ao_rst_desc },
++	{ .compatible = "mediatek,mt6835-ufscfg-pdn", .data = &ufscfg_pdn_rst_desc },
++	{ /* sentinel */ }
++};
++MODULE_DEVICE_TABLE(of, of_match_clk_mt6835_ufscfg);
++
++static struct platform_driver clk_mt6835_ufscfg_drv = {
++	.probe = clk_mt6835_ufscfg_probe,
++	.driver = {
++		.name = "clk-mt6835-ufscfg",
++		.of_match_table = of_match_clk_mt6835_ufscfg,
++	},
++};
++module_platform_driver(clk_mt6835_ufscfg_drv);
++
++MODULE_DESCRIPTION("MediaTek MT6835 UFS configuration reset driver");
++MODULE_LICENSE("GPL");
+-- 
+2.56.1
+

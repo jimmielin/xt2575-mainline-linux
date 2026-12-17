@@ -1,0 +1,25 @@
+From 202819befd5fc61aa077d9313468187a70947fd3 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 212/297] arm64: configs: xt2575: enable the mdpsys clock
+ driver
+
+---
+ arch/arm64/configs/xt2575_bringup.config | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index 384baf61eebf..c1ddfeea1355 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -286,6 +286,7 @@ CONFIG_INPUT_GPIO_VIBRA=y
+ # Display subsystem (mmsys): its clock gates first; mediatek-drm later.
+ CONFIG_MTK_MMSYS=y
+ CONFIG_COMMON_CLK_MT6835_MMSYS=y
++CONFIG_COMMON_CLK_MT6835_MDPSYS=y
+ # Display: mediatek-drm (OVL/RDMA/.../DSC/DSI), the D-PHY, the BOE/HX83102J
+ # panel and its TPS65132-compatible bias supply.
+ CONFIG_DRM_MEDIATEK=y
+-- 
+2.56.1
+

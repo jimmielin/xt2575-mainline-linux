@@ -1,0 +1,27 @@
+From 2c4f0901e250f2f2864f0cc19b8a31859156e371 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 199/297] dt-bindings: display: mediatek: gamma: add MT6835
+
+The MT6835 display gamma block has the 12-bit LUT in four banks of 256
+entries, red/green in the first LUT window and blue in the second, like
+MT8195: add it with MT8195 as the fallback.
+---
+ .../devicetree/bindings/display/mediatek/mediatek,gamma.yaml     | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/display/mediatek/mediatek,gamma.yaml b/Documentation/devicetree/bindings/display/mediatek/mediatek,gamma.yaml
+index ec1054bb06d4..3a424bf80cb1 100644
+--- a/Documentation/devicetree/bindings/display/mediatek/mediatek,gamma.yaml
++++ b/Documentation/devicetree/bindings/display/mediatek/mediatek,gamma.yaml
+@@ -40,6 +40,7 @@ properties:
+           - const: mediatek,mt8183-disp-gamma
+       - items:
+           - enum:
++              - mediatek,mt6835-disp-gamma
+               - mediatek,mt8188-disp-gamma
+           - const: mediatek,mt8195-disp-gamma
+ 
+-- 
+2.56.1
+

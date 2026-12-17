@@ -1,0 +1,39 @@
+From 4167ac8c0d6c596424af75fe3377d991263b502c Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 079/297] arm64: dts: mediatek: mt6835: do not wait for drivers
+ of the bus protection blocks
+
+The VLPCFG, CAM_SUB0/1 and EMI bus blocks are only register maps for the
+power controller's bus protection and never get a driver. As suppliers in
+access-controllers, fw_devlink held the power controller (and every power
+domain consumer) back until the deferred probe timeout, 10 s with modules
+enabled. Mark them as post-init providers.
+
+Open question for upstream: the power controller binding does not list
+post-init-providers.
+---
+ arch/arm64/boot/dts/mediatek/mt6835.dtsi | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835.dtsi b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+index a609a8c7b97d..58f53d1d1c80 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835.dtsi
++++ b/arch/arm64/boot/dts/mediatek/mt6835.dtsi
+@@ -715,6 +715,13 @@ spm: power-controller {
+ 				access-controllers = <&infracfg_ao>, <&vlpcfg_bus>,
+ 						     <&cam_sub1_bus>, <&cam_sub0_bus>,
+ 						     <&emi_bus>;
++				/*
++				 * These blocks are only register maps for bus
++				 * protection; no driver binds to them, so probing
++				 * must not wait for one.
++				 */
++				post-init-providers = <&vlpcfg_bus>, <&cam_sub1_bus>,
++						      <&cam_sub0_bus>, <&emi_bus>;
+ 
+ 				power-domain@MT6835_POWER_DOMAIN_CONN {
+ 					reg = <MT6835_POWER_DOMAIN_CONN>;
+-- 
+2.56.1
+

@@ -1,0 +1,28 @@
+From 15b64936ed9b8133e99ce139e3419aed434f3870 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 099/297] arm64: configs: xt2575: enable SPMI and the MT6377
+ PMIC core
+
+As modules, loaded by hand while the PMIC support is brought up.
+---
+ arch/arm64/configs/xt2575_bringup.config | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index f966b6350a45..6c1328f69805 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -219,3 +219,9 @@ CONFIG_NETDEVICES=y
+ CONFIG_IP_MULTICAST=y
+ CONFIG_BLK_DEV=y
+ CONFIG_BLK_DEV_LOOP=y
++
++# PMIC: the SPMI controller and the MT6377 core, as modules loaded by hand
++# while the PMIC support is brought up.
++CONFIG_SPMI=m
++CONFIG_SPMI_MTK_PMIF=m
++CONFIG_MFD_MT6377=m
+-- 
+2.56.1
+

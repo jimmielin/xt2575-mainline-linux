@@ -1,0 +1,46 @@
+From 58621155a5c03e7b395fd8bfb01d40540796683d Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 202/297] arm64: dts: mediatek: sycamore: add the region node
+ the bootloader checks
+
+Lenovo's LK checks the device's sales region before a normal boot: it
+looks up /product_region and, when the node is missing, shuts the tablet
+down right after loading the kernel. With a charger attached its
+power-off turns into a restart into the charging mode, which skips the
+check and boots the kernel, so only battery boots were affected.
+
+Add the node with the values of the stock DT (base DTB "ROW", set to
+"TMO" by this tablet's overlay).
+---
+ .../boot/dts/mediatek/mt6835-lenovo-sycamore.dts   | 14 ++++++++++++++
+ 1 file changed, 14 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index c157a3eff823..431f57fe9809 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -48,6 +48,20 @@ switch-hall-2 {
+ 		};
+ 	};
+ 
++	/*
++	 * Lenovo's LK bootloader checks the device's sales region before a
++	 * normal boot and powers the tablet off when /product_region is
++	 * missing. With a charger attached it restarts into its charging mode
++	 * instead, which skips the check, so the failure only shows when
++	 * booting on battery. The values are the ones the stock DT carries on
++	 * this tablet.
++	 */
++	product_region {
++		country = "TMO";
++		province = "TMO";
++		city = "TMO";
++	};
++
+ 	chosen {
+ 	};
+ 
+-- 
+2.56.1
+

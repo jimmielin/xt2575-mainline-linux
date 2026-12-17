@@ -1,0 +1,61 @@
+From 001583b3ab05df5456a0020ebf7bb63bac9466fe Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 222/297] ASoC: codecs: aw88395_lib: skip profiles beyond the
+ named set
+
+Awinic's tools can emit ACF files with profiles outside the eleven the
+library names, such as an "Off" register list (id 11) in the AW87391
+files shipped on MediaTek tablets. Such a file is rejected as a whole
+today, although its named profiles are usable.
+
+Skip the unknown profiles instead. The drivers power the amplifier down
+themselves, so nothing is lost.
+---
+ sound/soc/codecs/aw88395/aw88395_lib.c | 20 +++++++++++++++-----
+ 1 file changed, 15 insertions(+), 5 deletions(-)
+
+diff --git a/sound/soc/codecs/aw88395/aw88395_lib.c b/sound/soc/codecs/aw88395/aw88395_lib.c
+index 056adbcd1ce8..2b0307216356 100644
+--- a/sound/soc/codecs/aw88395/aw88395_lib.c
++++ b/sound/soc/codecs/aw88395/aw88395_lib.c
+@@ -499,10 +499,15 @@ static int aw_dev_parse_dev_type(struct aw_device *aw_dev,
+ 		    (aw_dev->i2c->addr == cfg_dde[i].dev_addr) &&
+ 		    (cfg_dde[i].type == AW88395_DEV_TYPE_ID) &&
+ 		    (cfg_dde[i].data_type != ACF_SEC_TYPE_MONITOR)) {
++			/*
++			 * Vendor tools also emit profiles beyond the named
++			 * set (such as an "Off" register list). The driver
++			 * powers the amplifier down by itself, so skip them.
++			 */
+ 			if (cfg_dde[i].dev_profile >= AW88395_PROFILE_MAX) {
+-				dev_err(aw_dev->dev, "dev_profile [%d] overflow",
+-							cfg_dde[i].dev_profile);
+-				return -EINVAL;
++				dev_dbg(aw_dev->dev, "skipping unknown profile %d\n",
++					cfg_dde[i].dev_profile);
++				continue;
+ 			}
+ 			aw_dev->prof_data_type = cfg_dde[i].data_type;
+ 			ret = aw_dev_parse_data_by_sec_type(aw_dev, prof_hdr, &cfg_dde[i],
+@@ -535,10 +540,15 @@ static int aw_dev_parse_dev_default_type(struct aw_device *aw_dev,
+ 		if ((aw_dev->channel == cfg_dde[i].dev_index) &&
+ 		    (cfg_dde[i].type == AW88395_DEV_DEFAULT_TYPE_ID) &&
+ 		    (cfg_dde[i].data_type != ACF_SEC_TYPE_MONITOR)) {
++			/*
++			 * Vendor tools also emit profiles beyond the named
++			 * set (such as an "Off" register list). The driver
++			 * powers the amplifier down by itself, so skip them.
++			 */
+ 			if (cfg_dde[i].dev_profile >= AW88395_PROFILE_MAX) {
+-				dev_err(aw_dev->dev, "dev_profile [%d] overflow",
++				dev_dbg(aw_dev->dev, "skipping unknown profile %d\n",
+ 					cfg_dde[i].dev_profile);
+-				return -EINVAL;
++				continue;
+ 			}
+ 			aw_dev->prof_data_type = cfg_dde[i].data_type;
+ 			ret = aw_dev_parse_data_by_sec_type(aw_dev, prof_hdr, &cfg_dde[i],
+-- 
+2.56.1
+

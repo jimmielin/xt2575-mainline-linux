@@ -1,0 +1,11 @@
+From 277db3a9846b0bf964b7e1c3aec1e5a548c9e9d6 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 038/297] ==== xt2575: carry ====
+
+Section marker (empty commit). Our bring-up work not yet split into an
+upstream series: DT nodes and config for the series above, and drivers
+still in bring-up form.
+-- 
+2.56.1
+

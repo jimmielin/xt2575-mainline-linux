@@ -1,0 +1,24 @@
+From 4d75343bd99edd1ee6bd22a7246a426c5ab96317 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 161/297] arm64: configs: xt2575: enable the MediaTek SPI
+ controller
+
+---
+ arch/arm64/configs/xt2575_bringup.config | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index b969e691e38b..c7acabb2f06c 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -270,3 +270,6 @@ CONFIG_ARM_PSCI_CPUIDLE=y
+ # Landlock: pacman sandboxes its downloads with it.
+ CONFIG_SECURITY=y
+ CONFIG_SECURITY_LANDLOCK=y
++# SPI: the touchscreen sits on SPI3.
++CONFIG_SPI=y
++CONFIG_SPI_MT65XX=y
+-- 
+2.56.1
+

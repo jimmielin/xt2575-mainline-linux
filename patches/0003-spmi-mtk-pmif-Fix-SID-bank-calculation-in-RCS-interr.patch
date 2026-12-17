@@ -1,0 +1,39 @@
+From 8b2df7095a77dc69197955cd6a6fdcf8dc884cc5 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 003/297] spmi: mtk-pmif: Fix SID bank calculation in RCS
+ interrupt handler
+
+Each SPMI_SLV_x_y_EINT register holds four 8-bit slave status fields.
+The clearing mask and mtk_spmi_rcs_irq_eoi() use an 8-bit stride but
+mtk_spmi_handle_chained_irq() divides the first set bit's position by 7
+instead of 8.
+
+Divide by 8 so the calculated SID matches the status field and each
+iteration clears the selected bit.
+
+Fixes: ab1b3469fc28 ("spmi: mtk-pmif: Implement Request Capable Slave (RCS) interrupt")
+Signed-off-by: Haipeng Lin <jimmie.lin@gmail.com>
+Reviewed-by: Abel Vesa <abel.vesa@oss.qualcomm.com>
+Link: https://lore.kernel.org/r/20261208-up-spmi-mtk-pmif-rcs-bank-v1-1-0ff46b780a18@gmail.com
+Signed-off-by: Abel Vesa <abel.vesa@oss.qualcomm.com>
+---
+ drivers/spmi/spmi-mtk-pmif.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/spmi/spmi-mtk-pmif.c b/drivers/spmi/spmi-mtk-pmif.c
+index 17c0f9ae977e..123898da00a7 100644
+--- a/drivers/spmi/spmi-mtk-pmif.c
++++ b/drivers/spmi/spmi-mtk-pmif.c
+@@ -513,7 +513,7 @@ static void mtk_spmi_handle_chained_irq(struct irq_desc *desc)
+ 
+ 		while (val) {
+ 			u8 bit = __ffs(val);
+-			u8 bank = bit / 7;
++			u8 bank = bit / 8;
+ 			u8 sid = ((i - SPMI_SLV_3_0_EINT) * 4) + bank;
+ 
+ 			val &= ~(PMIF_RCS_IRQ_MASK << (8 * bank));
+-- 
+2.56.1
+

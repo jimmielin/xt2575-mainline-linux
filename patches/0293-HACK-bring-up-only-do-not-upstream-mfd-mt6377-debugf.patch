@@ -1,0 +1,70 @@
+From 21fef6889b1459f50eb7ed7ff0b290eca52d0d48 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 293/297] HACK (bring-up only, do not upstream): mfd: mt6377:
+ debugfs peek at single PMIC registers
+
+---
+ drivers/mfd/mt6377.c | 32 ++++++++++++++++++++++++++++++++
+ 1 file changed, 32 insertions(+)
+
+diff --git a/drivers/mfd/mt6377.c b/drivers/mfd/mt6377.c
+index 0f20bb33adb9..d3bba47991e9 100644
+--- a/drivers/mfd/mt6377.c
++++ b/drivers/mfd/mt6377.c
+@@ -9,6 +9,7 @@
+  * parent device.
+  */
+ 
++#include <linux/debugfs.h>
+ #include <linux/device.h>
+ #include <linux/err.h>
+ #include <linux/interrupt.h>
+@@ -172,6 +173,35 @@ static const struct regmap_config mt6377_regmap_config = {
+ 	.fast_io = true,
+ };
+ 
++/*
++ * HACK (bring-up only): /sys/kernel/debug/mt6377/{addr,value} reads one
++ * PMIC register at a time (write the address to addr, read value), without
++ * regmap debugfs's full-map dump, which would also read the
++ * read-to-clear interrupt status registers.
++ */
++static u32 mt6377_peek_addr;
++
++static int mt6377_peek_get(void *data, u64 *val)
++{
++	unsigned int v;
++	int ret;
++
++	ret = regmap_read(data, mt6377_peek_addr & 0xffff, &v);
++	if (ret)
++		return ret;
++	*val = v;
++	return 0;
++}
++DEFINE_DEBUGFS_ATTRIBUTE(mt6377_peek_fops, mt6377_peek_get, NULL, "0x%02llx\n");
++
++static void mt6377_peek_init(struct regmap *regmap)
++{
++	struct dentry *dir = debugfs_create_dir("mt6377", NULL);
++
++	debugfs_create_x32("addr", 0600, dir, &mt6377_peek_addr);
++	debugfs_create_file_unsafe("value", 0400, dir, regmap, &mt6377_peek_fops);
++}
++
+ static int mt6377_probe(struct spmi_device *sdev)
+ {
+ 	struct device *dev = &sdev->dev;
+@@ -202,6 +232,8 @@ static int mt6377_probe(struct spmi_device *sdev)
+ 	if (ret)
+ 		return ret;
+ 
++	mt6377_peek_init(regmap);
++
+ 	return devm_of_platform_populate(dev);
+ }
+ 
+-- 
+2.56.1
+

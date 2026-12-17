@@ -1,0 +1,51 @@
+From 13592ab4f3edf9348e2546b5e5711043a7f6b06b Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 206/297] arm64: dts: mediatek: sycamore: add the accelerometer
+
+A BMA5 accelerometer sits at 0x18 on i2c9, with the mount matrix that
+makes the desktop follow the tablet in all four orientations.
+---
+ .../dts/mediatek/mt6835-lenovo-sycamore.dts   | 19 ++++++++++++++++++-
+ 1 file changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 502e5234e5ea..45b00172f725 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -299,6 +299,20 @@ &i2c9 {
+ 	pinctrl-names = "default";
+ 	pinctrl-0 = <&i2c9_pins>;
+ 	status = "okay";
++
++	/*
++	 * Chip ID 0xc0, which Bosch's BMA530 and BMA580 references do not
++	 * list; it behaves as the BMA5 family's plain accelerometer. The
++	 * matrix was found by turning the tablet through its four orientations.
++	 */
++	accelerometer@18 {
++		compatible = "bosch,bma530";
++		reg = <0x18>;
++		vdd-supply = <&mt6377_vio18>;
++		mount-matrix = "0", "-1", "0",
++			       "1", "0", "0",
++			       "0", "0", "1";
++	};
+ };
+ 
+ &mipi_tx0 {
+@@ -488,7 +502,10 @@ key-volume-down {
+ 		regulators {
+ 			compatible = "mediatek,mt6377-regulator";
+ 
+-			/* Always-on 1.8 V I/O rail: the panel's logic supply. */
++			/*
++			 * Always-on 1.8 V I/O rail: the panel's logic supply and
++			 * the accelerometer.
++			 */
+ 			mt6377_vio18: vio18 {
+ 				regulator-name = "vio18";
+ 				regulator-min-microvolt = <1800000>;
+-- 
+2.56.1
+

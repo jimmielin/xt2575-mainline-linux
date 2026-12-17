@@ -1,0 +1,67 @@
+From eae13651d9a7b48789238bc0d960957335ecc0c1 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 165/297] dt-bindings: clock: mediatek,mt6835-clock: add the
+ mmsys gates
+
+The display subsystem's clock gates in the mmsys (dispsys_config) block: three gate registers covering the display engines, the DSI clock domain and the display bus.
+---
+ .../dt-bindings/clock/mediatek,mt6835-clock.h | 44 +++++++++++++++++++
+ 1 file changed, 44 insertions(+)
+
+diff --git a/include/dt-bindings/clock/mediatek,mt6835-clock.h b/include/dt-bindings/clock/mediatek,mt6835-clock.h
+index 92b9b4d63a7d..cb252e4ef5d4 100644
+--- a/include/dt-bindings/clock/mediatek,mt6835-clock.h
++++ b/include/dt-bindings/clock/mediatek,mt6835-clock.h
+@@ -303,4 +303,48 @@
+ /* MFGCFG */
+ #define CLK_MFGCFG_BG3D				0
+ 
++/* MMSYS (dispsys_config) */
++#define CLK_MM_DISP_MUTEX0		0
++#define CLK_MM_DISP_OVL0		1
++#define CLK_MM_DISP_FAKE_ENG0		2
++#define CLK_MM_INLINEROT0		3
++#define CLK_MM_DISP_WDMA0		4
++#define CLK_MM_DISP_FAKE_ENG1		5
++#define CLK_MM_DISP_DBI0		6
++#define CLK_MM_DISP_OVL0_2L_NW		7
++#define CLK_MM_DISP_RDMA0		8
++#define CLK_MM_DISP_RDMA1		9
++#define CLK_MM_DISP_DLI_ASYNC0		10
++#define CLK_MM_DISP_DLI_ASYNC1		11
++#define CLK_MM_DISP_DLI_ASYNC2		12
++#define CLK_MM_DISP_DLO_ASYNC0		13
++#define CLK_MM_DISP_DLO_ASYNC1		14
++#define CLK_MM_DISP_DLO_ASYNC2		15
++#define CLK_MM_DISP_RSZ0		16
++#define CLK_MM_DISP_COLOR0		17
++#define CLK_MM_DISP_CCORR0		18
++#define CLK_MM_DISP_AAL0		19
++#define CLK_MM_DISP_GAMMA0		20
++#define CLK_MM_DISP_POSTMASK0		21
++#define CLK_MM_DISP_DITHER0		22
++#define CLK_MM_DISP_DSC_WRAP0		23
++#define CLK_MM_DSI0			24
++#define CLK_MM_DISP_DP_INTF0		25
++#define CLK_MM_APB_BUS			26
++#define CLK_MM_DISP_TDSHP0		27
++#define CLK_MM_DISP_C3D0		28
++#define CLK_MM_DISP_Y2R0		29
++#define CLK_MM_MDP_AAL0			30
++#define CLK_MM_DISP_CHIST0		31
++#define CLK_MM_DISP_CHIST1		32
++#define CLK_MM_DISP_OVL0_2L		33
++#define CLK_MM_DLI_ASYNC3		34
++#define CLK_MM_DLO_ASYNC3		35
++#define CLK_MM_DISP_OVL1_2L		36
++#define CLK_MM_DISP_OVL1_2L_NW		37
++#define CLK_MM_SMI_IOMMU		38
++#define CLK_MM_DSI0_DSI_CK_DOMAIN	39
++#define CLK_MM_DISP_DBPI		40
++#define CLK_MM_DISP_HRT_URGENT		41
++
+ #endif /* _DT_BINDINGS_CLOCK_MEDIATEK_MT6835_H */
+-- 
+2.56.1
+

@@ -1,0 +1,43 @@
+From 14a5b90858dd405a954a561d5ad3c1c1e1a97120 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 151/297] arm64: configs: xt2575: build in the GPU stack
+
+panfrost, the MT6835 mfgcfg clocks and the MT6315/MT6319 regulators are
+built in: the root filesystem's module tree does not match this kernel.
+---
+ arch/arm64/configs/xt2575_bringup.config | 11 +++++++++--
+ 1 file changed, 9 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index ecc6cfafaa1a..b969e691e38b 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -144,6 +144,12 @@ CONFIG_FB=y
+ # CONFIG_FB_SIMPLE is not set
+ CONFIG_FB_DEVICE=y
+ CONFIG_MTK_LK_FB_NOMAP=y
++# GPU: Mali-G57 MC2 through panfrost, its clock gate in mfgcfg. Built in:
++# the root filesystem's module tree does not match this kernel.
++CONFIG_COMMON_CLK_MT6835_MFGCFG=y
++CONFIG_DRM_PANFROST=y
++# panfrost registers its devfreq as the GPU thermal zones' cooling device.
++CONFIG_DEVFREQ_THERMAL=y
+ # Backlight: the display PWM under pwm-backlight.
+ CONFIG_PWM=y
+ CONFIG_PWM_MTK_DISP=y
+@@ -236,8 +242,9 @@ CONFIG_SPMI=y
+ CONFIG_SPMI_MTK_PMIF=y
+ CONFIG_MFD_MT6377=y
+ CONFIG_REGULATOR_MT6377=y
+-# MT6319 buck PMIC (GPU supply); a module until the first bind is checked.
+-CONFIG_REGULATOR_MT6315=m
++# MT6319 buck PMIC (GPU supply). Built in: the root filesystem's module
++# tree does not match this kernel.
++CONFIG_REGULATOR_MT6315=y
+ CONFIG_IIO=y
+ CONFIG_MEDIATEK_MT6359_AUXADC=y
+ # The PMIC efuse holds the temperature sensor trims; the sensors become
+-- 
+2.56.1
+

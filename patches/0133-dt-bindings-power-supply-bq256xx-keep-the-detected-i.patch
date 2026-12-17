@@ -1,0 +1,30 @@
+From cdc843aa3002af7680892fe1bea9101a2eecb969 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 133/297] dt-bindings: power: supply: bq256xx: keep the
+ detected input current limit
+
+The BQ256xx chargers set their input current limit themselves when an
+input is plugged in, from D+/D- input source detection or the PSEL pin.
+Document that, without input-current-limit-microamp, that limit is kept.
+---
+ Documentation/devicetree/bindings/power/supply/bq256xx.yaml | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/Documentation/devicetree/bindings/power/supply/bq256xx.yaml b/Documentation/devicetree/bindings/power/supply/bq256xx.yaml
+index 2dacaf1dc724..11ccb85b265a 100644
+--- a/Documentation/devicetree/bindings/power/supply/bq256xx.yaml
++++ b/Documentation/devicetree/bindings/power/supply/bq256xx.yaml
+@@ -58,7 +58,8 @@ properties:
+ 
+   input-current-limit-microamp:
+     description: |
+-       Maximum input current limit in µA with a 100000 µA step
++       Maximum input current limit in µA with a 100000 µA step. If absent,
++       the limit the charger sets from its input source detection is kept.
+     minimum: 100000
+     maximum: 3200000
+ 
+-- 
+2.56.1
+

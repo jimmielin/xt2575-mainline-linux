@@ -1,0 +1,88 @@
+From eefa3c9733c9cb837f66a4aaa3480b0002c2b9d0 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 214/297] Input: mtk-pmic-keys - do not report the press that
+ wakes the system
+
+When a wakeup-enabled key wakes the system from suspend, its interrupt is
+replayed while devices resume and the press is reported like any other.
+User space cannot tell it from a deliberate press: a Plasma session
+shows its power menu on every wake by the power key, and binding the key
+to "sleep" would put the system straight back to sleep.
+
+Do as the ACPI power button does: drop the presses of wakeup keys from
+suspend until the PM .complete callback, after which the replayed
+interrupt has been handled. The matching release needs no special case;
+the input core discards it because the key never went down.
+---
+ drivers/input/keyboard/mtk-pmic-keys.c | 33 ++++++++++++++++++++++++--
+ 1 file changed, 31 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/input/keyboard/mtk-pmic-keys.c b/drivers/input/keyboard/mtk-pmic-keys.c
+index 77e2e83529f1..2e0c619d179f 100644
+--- a/drivers/input/keyboard/mtk-pmic-keys.c
++++ b/drivers/input/keyboard/mtk-pmic-keys.c
+@@ -160,6 +160,7 @@ struct mtk_pmic_keys {
+ 	struct device *dev;
+ 	struct regmap *regmap;
+ 	struct mtk_pmic_keys_info keys[MTK_PMIC_MAX_KEY_COUNT];
++	bool suspended;
+ };
+ 
+ enum mtk_pmic_keys_lp_mode {
+@@ -229,6 +230,19 @@ static irqreturn_t mtk_pmic_keys_irq_handler_thread(int irq, void *data)
+ 
+ 	pressed = !key_deb;
+ 
++	/*
++	 * The press that wakes the system is handled once the system resumes,
++	 * after its interrupt is replayed. Like the ACPI power button, do not
++	 * report it: user space would otherwise take it for a fresh press, e.g.
++	 * open a power menu or suspend again. The input core drops the matching
++	 * release because the key never went down.
++	 */
++	if (pressed && info->wakeup && READ_ONCE(info->keys->suspended)) {
++		dev_dbg(info->keys->dev, "dropped wakeup press, key=%d\n",
++			info->keycode);
++		return IRQ_HANDLED;
++	}
++
+ 	input_report_key(info->keys->input_dev, info->keycode, pressed);
+ 	input_sync(info->keys->input_dev);
+ 
+@@ -283,6 +297,8 @@ static int mtk_pmic_keys_suspend(struct device *dev)
+ 	struct mtk_pmic_keys *keys = dev_get_drvdata(dev);
+ 	int index;
+ 
++	WRITE_ONCE(keys->suspended, true);
++
+ 	for (index = 0; index < MTK_PMIC_MAX_KEY_COUNT; index++) {
+ 		if (keys->keys[index].wakeup) {
+ 			enable_irq_wake(keys->keys[index].irq);
+@@ -310,8 +326,21 @@ static int mtk_pmic_keys_resume(struct device *dev)
+ 	return 0;
+ }
+ 
+-static DEFINE_SIMPLE_DEV_PM_OPS(mtk_pmic_keys_pm_ops, mtk_pmic_keys_suspend,
+-				mtk_pmic_keys_resume);
++/*
++ * The replayed wakeup interrupt is handled while devices resume, so stop
++ * dropping presses only once the whole system has resumed.
++ */
++static void mtk_pmic_keys_complete(struct device *dev)
++{
++	struct mtk_pmic_keys *keys = dev_get_drvdata(dev);
++
++	WRITE_ONCE(keys->suspended, false);
++}
++
++static const struct dev_pm_ops mtk_pmic_keys_pm_ops = {
++	SYSTEM_SLEEP_PM_OPS(mtk_pmic_keys_suspend, mtk_pmic_keys_resume)
++	.complete = pm_sleep_ptr(mtk_pmic_keys_complete),
++};
+ 
+ static const struct of_device_id of_mtk_pmic_keys_match_tbl[] = {
+ 	{
+-- 
+2.56.1
+

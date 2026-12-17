@@ -1,0 +1,25 @@
+From 34a12e778423bf7144476aaaa2591092d7fe6310 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 139/297] dt-bindings: pwm: mediatek,pwm-disp: add MT6835
+
+The MT6835 display PWM has its control registers at 0x18/0x1c like MT8183, but double-buffers them behind a commit register at 0xc, which MT8183 lacks. It is not compatible with either, so it gets its own compatible.
+---
+ Documentation/devicetree/bindings/pwm/mediatek,pwm-disp.yaml | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Documentation/devicetree/bindings/pwm/mediatek,pwm-disp.yaml b/Documentation/devicetree/bindings/pwm/mediatek,pwm-disp.yaml
+index 68ef30414325..994cbd149560 100644
+--- a/Documentation/devicetree/bindings/pwm/mediatek,pwm-disp.yaml
++++ b/Documentation/devicetree/bindings/pwm/mediatek,pwm-disp.yaml
+@@ -18,6 +18,7 @@ properties:
+       - enum:
+           - mediatek,mt2701-disp-pwm
+           - mediatek,mt6595-disp-pwm
++          - mediatek,mt6835-disp-pwm
+           - mediatek,mt8173-disp-pwm
+           - mediatek,mt8183-disp-pwm
+       - items:
+-- 
+2.56.1
+

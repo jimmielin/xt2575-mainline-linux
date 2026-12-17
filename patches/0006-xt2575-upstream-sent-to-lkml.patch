@@ -1,0 +1,11 @@
+From b483e29b11a65108923cca681f43d410b1acaab1 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 006/297] ==== xt2575: upstream, sent to lkml ====
+
+Section marker (empty commit). Our series under review, verbatim from
+their b4/ branches, one contiguous run per series. When a new version is
+sent, replace its run; when it is applied, move it to "applied".
+-- 
+2.56.1
+

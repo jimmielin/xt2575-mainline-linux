@@ -1,0 +1,44 @@
+From 782aae225e57e352a5d2d17bbafe56e0a48150b3 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 142/297] arm64: dts: mediatek: sycamore: add the PWM backlight
+
+The panel backlight is driven by the display PWM at the bootloader's 31.7 kHz period. Brightness uses pwm-backlight's built-in CIE 1931 table.
+---
+ .../boot/dts/mediatek/mt6835-lenovo-sycamore.dts    | 13 +++++++++++++
+ 1 file changed, 13 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 3d7c8f3a77ba..7c38c9a7afa4 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -79,6 +79,15 @@ framebuffer0: framebuffer@fcf2b000 {
+ 		};
+ 	};
+ 
++	backlight: backlight {
++		compatible = "pwm-backlight";
++		/*
++		 * 31.7 kHz: the full 12-bit period on the 130 MHz PWM clock,
++		 * as the vendor kernel uses it.
++		 */
++		pwms = <&disp_pwm 0 31505>;
++	};
++
+ 	/*
+ 	 * The 6820 mAh pack reports a 4.52 V charging voltage through the
+ 	 * fuel gauge. The vendor firmware charges a fresh pack to it and
+@@ -169,6 +178,10 @@ &u2port0 {
+ 	mediatek,discth = <9>;
+ };
+ 
++&disp_pwm {
++	status = "okay";
++};
++
+ /*
+  * Battery charging: the fuel gauge and the main charger on i2c3, a second
+  * charger on i2c0.
+-- 
+2.56.1
+

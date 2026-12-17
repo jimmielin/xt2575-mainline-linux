@@ -1,0 +1,51 @@
+From 0706b091fd6cb8298a8afb027eb9bdd4309c5282 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 047/297] arm64: configs: xt2575: USB serial gadget, T-PHY and
+ MTU3 as modules
+
+The gadget stack (g_serial, CDC ACM) is built in; the T-PHY and MTU3
+drivers are modules so the bring-up init can check that the USB clocks
+are running before anything touches the controller. /dev/mem is enabled
+for that check.
+---
+ arch/arm64/configs/xt2575_bringup.config | 19 ++++++++++++++++++-
+ 1 file changed, 18 insertions(+), 1 deletion(-)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index ce2ba99e3087..7a99149d70ff 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -1,7 +1,9 @@
+ # Minimal bring-up kernel for the moto pad 2026 (XT2575, MediaTek MT6835).
+ # Build on top of allnoconfig:
+ #   make ARCH=arm64 LLVM=1 KCONFIG_ALLCONFIG=arch/arm64/configs/xt2575_bringup.config allnoconfig
+-# Everything not listed here is off. No modules: the kernel must work alone.
++# Everything not listed here is off. The only modules are the USB hardware
++# drivers, which the bring-up init loads once it has checked that the USB
++# clocks are running (there is no clock driver yet).
+ 
+ CONFIG_LOCALVERSION="-xt2575"
+ CONFIG_DEFAULT_HOSTNAME="sycamore"
+@@ -97,3 +99,18 @@ CONFIG_FRAMEBUFFER_CONSOLE_DETECT_PRIMARY=y
+ CONFIG_FONTS=y
+ CONFIG_FONT_8x16=y
+ CONFIG_FONT_TER16x32=y
++
++# USB device port: a CDC ACM serial gadget as a debug channel. The gadget
++# stack is built in and binds as soon as the controller driver registers.
++CONFIG_MODULES=y
++CONFIG_MODULE_UNLOAD=y
++CONFIG_GENERIC_PHY=y
++CONFIG_PHY_MTK_TPHY=m
++CONFIG_USB_SUPPORT=y
++CONFIG_USB_GADGET=y
++CONFIG_USB_MTU3=m
++CONFIG_USB_MTU3_GADGET=y
++CONFIG_USB_G_SERIAL=y
++
++# /dev/mem, for the bring-up init's clock and register checks.
++CONFIG_DEVMEM=y
+-- 
+2.56.1
+

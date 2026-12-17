@@ -1,0 +1,10 @@
+From e55ea04b488011cc6ca9c3df787da11284cc5ff0 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 290/297] ==== xt2575: hacks ====
+
+Section marker (empty commit). Bring-up-only debugging aids, never to be
+upstreamed. Keep them last.
+-- 
+2.56.1
+

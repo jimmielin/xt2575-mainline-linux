@@ -38,7 +38,7 @@ your patch.
 | What | Where |
 |---|---|
 | Kernel tree | branch [`xt2575-mainline`](https://github.com/jimmielin/linux/tree/xt2575-mainline) of `jimmielin/linux`, on top of `v7.4-rc1` |
-| The same series as patches | [`patches/`](patches/) (`git format-patch v7.4-rc1..xt2575-mainline`) |
+| The same series as patches | [`patches/`](patches/) (`git format-patch v7.4-rc1..xt2575-mainline`; apply with `git am --empty=keep`, since empty commits titled `==== xt2575: ... ====` divide the series into sections: upstream applied, sent, prepared, others' patches from the lists, carry, hacks) |
 | Boot image build | [`mkimages.sh`](mkimages.sh), [`dtbo/`](dtbo/), [`initramfs/`](initramfs/) |
 | Root filesystem additions | [`rootfs-overlay/`](rootfs-overlay/), [`ucm2/`](ucm2/) (ALSA UCM), [`tools/tablet/`](tools/tablet/) (Plasma session, Wi-Fi bring-up) |
 | Wi-Fi drivers (out of tree) | [`connsys/`](connsys/) |

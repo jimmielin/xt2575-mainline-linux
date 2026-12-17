@@ -1,0 +1,11 @@
+From 3ec25ecf82800c0672aada7dd3b64c1b6dbcda04 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 001/297] ==== xt2575: upstream, applied ====
+
+Section marker (empty commit). Patches a maintainer has applied, as
+applied (picked from linux-next or the maintainer's tree). The rebase onto
+a release that contains them drops them.
+-- 
+2.56.1
+

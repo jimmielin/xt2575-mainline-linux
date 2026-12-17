@@ -1,0 +1,11 @@
+From cab7d8f7f972f5c892548d6e46afeae5d2897547 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 009/297] ==== xt2575: upstream, prepared (not sent) ====
+
+Section marker (empty commit). Our series prepared in b4/ branches but
+not sent yet, verbatim from those branches (without the b4 cover commit),
+one contiguous run per series. Move a run to "sent to lkml" once sent.
+-- 
+2.56.1
+

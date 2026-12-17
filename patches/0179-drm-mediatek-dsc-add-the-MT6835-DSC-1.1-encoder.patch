@@ -1,0 +1,156 @@
+From 0483847814d8e4e4a95b3a88a4ff375e52f8ca01 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 179/297] drm/mediatek: dsc: add the MT6835 DSC 1.1 encoder
+
+MT6835's encoder wrapper counts the picture width in 3-pixel groups, pads the picture height to whole slices, uses a one-line initial delay for video-mode panels and has no checksum, output-buffer or shadow programming. With these, every register matches what MediaTek's driver and bootloader program for the same panel.
+---
+ drivers/gpu/drm/mediatek/mtk_disp_dsc.c | 70 ++++++++++++++++++++-----
+ 1 file changed, 57 insertions(+), 13 deletions(-)
+
+diff --git a/drivers/gpu/drm/mediatek/mtk_disp_dsc.c b/drivers/gpu/drm/mediatek/mtk_disp_dsc.c
+index c9e2de260054..5e2992a75cd1 100644
+--- a/drivers/gpu/drm/mediatek/mtk_disp_dsc.c
++++ b/drivers/gpu/drm/mediatek/mtk_disp_dsc.c
+@@ -130,9 +130,23 @@
+ #  define DSC_READ_WORKING		BIT(2)
+ #  define DSC_SHADOW_DSC_VERSION_MINOR	GENMASK(8, 5)
+ 
++/**
++ * struct mtk_disp_dsc_data - per-SoC DSC encoder programming
++ * @v11_wrapper: the DSC 1.1 encoder wrapper of MT6835 and its relatives. It
++ *		 counts the picture width in 3-pixel groups, wants the picture
++ *		 height padded to whole slices, a one-line initial delay for
++ *		 video-mode panels, and no checksum, output-buffer or shadow
++ *		 programming; these are the values MediaTek's own driver and
++ *		 bootloader program.
++ */
++struct mtk_disp_dsc_data {
++	bool v11_wrapper;
++};
++
+ struct mtk_dsc {
+ 	struct clk		*clk;
+ 	void __iomem		*reg;
++	const struct mtk_disp_dsc_data *data;
+ 	bool			dsc_config_done;
+ };
+ 
+@@ -262,8 +276,15 @@ void mtk_dsc_setup(struct device *dev, struct drm_dsc_config *dsc_cfg)
+ 	u32 chunk_size, dsc_pad_num, dsc_pre_pad_sz;
+ 	bool dsc_en_bit;
+ 
+-	pic_height_ext_num = dsc_cfg->pic_height + dsc_cfg->slice_height - 1;
+-	pic_group_width = (dsc_cfg->slice_width * 4) / 3;
++	bool v11_wrapper = disp_dsc->data && disp_dsc->data->v11_wrapper;
++
++	if (v11_wrapper) {
++		pic_height_ext_num = roundup(dsc_cfg->pic_height, dsc_cfg->slice_height);
++		pic_group_width = DIV_ROUND_UP(dsc_cfg->pic_width, 3);
++	} else {
++		pic_height_ext_num = dsc_cfg->pic_height + dsc_cfg->slice_height - 1;
++		pic_group_width = (dsc_cfg->slice_width * 4) / 3;
++	}
+ 	slice_group_width = (dsc_cfg->slice_width + 2) / 3;
+ 
+ 	if (dsc_cfg->slice_chunk_size)
+@@ -292,14 +313,20 @@ void mtk_dsc_setup(struct device *dev, struct drm_dsc_config *dsc_cfg)
+ 	dsc_pre_pad_sz = FIELD_PREP(DSC_PIC_PREPAD_HEIGHT, dsc_cfg->pic_height);
+ 	dsc_pre_pad_sz |= FIELD_PREP(DSC_PIC_PREPAD_WIDTH, dsc_cfg->pic_width);
+ 
+-	dsc_mode = FIELD_PREP(DSC_INIT_DELAY_HEIGHT, 4);
++	/* Video mode panels only, for now, on the DSC 1.1 wrapper. */
++	dsc_mode = FIELD_PREP(DSC_INIT_DELAY_HEIGHT, v11_wrapper ? 1 : 4);
+ 	dsc_mode |= FIELD_PREP(DSC_RGB_SWAP, 0);
+ 	dsc_mode |= FIELD_PREP(DSC_TWO_SLICE_MODE, (dsc_cfg->slice_count == 2));
+ 
+ 	/* Must enable checksum calc in DBG if enabling core checksum in CFG */
+-	dsc_cfg_rval = DSC_CFG_ICH_EN | DSC_CFG_CRC_EN | DSC_CFG_DSC12_BUGFIX |
+-		       DSC_CFG_CORE_CHECKSUM;
+-	dsc_dbg_con = DSC_CKSM_CAL_EN;
++	if (v11_wrapper) {
++		dsc_cfg_rval = DSC_CFG_ICH_EN;
++		dsc_dbg_con = 0;
++	} else {
++		dsc_cfg_rval = DSC_CFG_ICH_EN | DSC_CFG_CRC_EN | DSC_CFG_DSC12_BUGFIX |
++			       DSC_CFG_CORE_CHECKSUM;
++		dsc_dbg_con = DSC_CKSM_CAL_EN;
++	}
+ 
+ 	if (dsc_cfg->bits_per_component == 8)
+ 		dsc_cfg_rval |= FIELD_PREP_CONST(DSC_CFG_FLATNESS_DET_THRES,
+@@ -310,7 +337,8 @@ void mtk_dsc_setup(struct device *dev, struct drm_dsc_config *dsc_cfg)
+ 
+ 	dsc_shadow = FIELD_PREP(DSC_SHADOW_DSC_VERSION_MINOR,
+ 				dsc_cfg->dsc_version_minor);
+-	dsc_shadow |= DSC_FORCE_COMMIT | DSC_BYPASS_SHADOW;
++	if (!v11_wrapper)
++		dsc_shadow |= DSC_FORCE_COMMIT | DSC_BYPASS_SHADOW;
+ 
+ 	/* If DSC is currently enabled, disable it before setup and re-enable after */
+ 	dsc_con = readl(disp_dsc->reg + DISP_REG_DSC_CON);
+@@ -327,8 +355,11 @@ void mtk_dsc_setup(struct device *dev, struct drm_dsc_config *dsc_cfg)
+ 	writel(dsc_pic_h, disp_dsc->reg + DISP_REG_DSC_PIC_H);
+ 	writel(dsc_slice_w, disp_dsc->reg + DISP_REG_DSC_SLICE_W);
+ 	writel(dsc_slice_h, disp_dsc->reg + DISP_REG_DSC_SLICE_H);
+-	writel(((chunk_size * 4) / 3) << 16 | chunk_size,
+-	       disp_dsc->reg + DISP_REG_DSC_CHUNK_SIZE);
++	if (v11_wrapper)
++		writel(chunk_size, disp_dsc->reg + DISP_REG_DSC_CHUNK_SIZE);
++	else
++		writel(((chunk_size * 4) / 3) << 16 | chunk_size,
++		       disp_dsc->reg + DISP_REG_DSC_CHUNK_SIZE);
+ 	writel(dsc_pre_pad_sz, disp_dsc->reg + DISP_REG_DSC_PIC_PRE_PAD_SIZE);
+ 	writel(dsc_pad_num, disp_dsc->reg + DISP_REG_DSC_PAD);
+ 	writel(FIELD_PREP(DISP_DSC_BUF_SIZE_MASK, chunk_size * dsc_cfg->slice_height),
+@@ -336,15 +367,22 @@ void mtk_dsc_setup(struct device *dev, struct drm_dsc_config *dsc_cfg)
+ 	writel(dsc_mode, disp_dsc->reg + DISP_REG_DSC_MODE);
+ 	writel(dsc_cfg_rval, disp_dsc->reg + DISP_REG_DSC_CFG);
+ 	writel(dsc_dbg_con, disp_dsc->reg + DISP_REG_DSC_DBG_CON);
+-	writel(FIELD_PREP_CONST(DSC_OBUF_SIZE, 1040), disp_dsc->reg + DISP_REG_DSC_OUTBUF);
++	if (!v11_wrapper)
++		writel(FIELD_PREP_CONST(DSC_OBUF_SIZE, 1040),
++		       disp_dsc->reg + DISP_REG_DSC_OUTBUF);
+ 	writel(dsc_shadow, disp_dsc->reg + DISP_REG_DSC_SHADOW);
+ 
+ 	/* Set PPS registers configuration */
+ 	mtk_dsc_pps_setup(disp_dsc, dsc_cfg);
+ 
+-	dsc_con = FIELD_PREP_CONST(DSC_EMPTY_FLAG_SEL, DSC_EMPTY_FLAG_ALWAYS_LOW);
+-	dsc_con |= DSC_V1_1_EXT | DSC_UFOE_SEL | DSC_PT_MEM_EN;
+-	dsc_con |= DSC_ZERO_FIFO_STALL_DISABLE;
++	if (v11_wrapper) {
++		dsc_con = FIELD_PREP_CONST(DSC_EMPTY_FLAG_SEL, DSC_EMPTY_FLAG_ALWAYS_HIGH);
++		dsc_con |= DSC_UFOE_SEL;
++	} else {
++		dsc_con = FIELD_PREP_CONST(DSC_EMPTY_FLAG_SEL, DSC_EMPTY_FLAG_ALWAYS_LOW);
++		dsc_con |= DSC_V1_1_EXT | DSC_UFOE_SEL | DSC_PT_MEM_EN;
++		dsc_con |= DSC_ZERO_FIFO_STALL_DISABLE;
++	}
+ 
+ 	if (dsc_en_bit)
+ 		dsc_con |= DSC_EN;
+@@ -415,6 +453,7 @@ static int mtk_dsc_probe(struct platform_device *pdev)
+ 		return dev_err_probe(dev, PTR_ERR(priv->reg),
+ 				     "failed to do ioremap\n");
+ 
++	priv->data = of_device_get_match_data(dev);
+ 	platform_set_drvdata(pdev, priv);
+ 
+ 	ret = devm_pm_runtime_enable(dev);
+@@ -433,7 +472,12 @@ static void mtk_dsc_remove(struct platform_device *pdev)
+ 	component_del(&pdev->dev, &mtk_dsc_component_ops);
+ }
+ 
++static const struct mtk_disp_dsc_data mt6835_dsc_data = {
++	.v11_wrapper = true,
++};
++
+ static const struct of_device_id mtk_dsc_driver_dt_match[] = {
++	{ .compatible = "mediatek,mt6835-disp-dsc", .data = &mt6835_dsc_data },
+ 	{ .compatible = "mediatek,mt8195-disp-dsc" },
+ 	{ /* sentinel */ }
+ };
+-- 
+2.56.1
+

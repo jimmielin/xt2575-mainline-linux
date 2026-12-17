@@ -1,0 +1,28 @@
+From c2a98a605b415f29a89ec960881dd105f6e57541 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Wed, 16 Dec 2026 23:34:57 -0500
+Subject: [PATCH 291/297] HACK (bring-up only, do not upstream): clk: allow
+ debugfs writes
+
+Lets the bring-up shell set rates and parents and prepare/enable clocks
+through debugfs while the MT6835 clock tree is being verified.
+---
+ drivers/clk/clk.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/clk/clk.c b/drivers/clk/clk.c
+index 4d2cc86bfbeb..579f07ec5795 100644
+--- a/drivers/clk/clk.c
++++ b/drivers/clk/clk.c
+@@ -3531,7 +3531,7 @@ static int clk_dump_show(struct seq_file *s, void *data)
+ }
+ DEFINE_SHOW_ATTRIBUTE(clk_dump);
+ 
+-#undef CLOCK_ALLOW_WRITE_DEBUGFS
++#define CLOCK_ALLOW_WRITE_DEBUGFS
+ #ifdef CLOCK_ALLOW_WRITE_DEBUGFS
+ /*
+  * This can be dangerous, therefore don't provide any real compile time
+-- 
+2.56.1
+

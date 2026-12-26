@@ -1,7 +1,7 @@
 From 8eb19e595c28a9966cfc219857cc2c603adf325a Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 121/307] arm64: configs: xt2575: enable the MediaTek PMIC keys
+Subject: [PATCH 121/315] arm64: configs: xt2575: enable the MediaTek PMIC keys
 
 ---
  arch/arm64/configs/xt2575_bringup.config | 3 +++

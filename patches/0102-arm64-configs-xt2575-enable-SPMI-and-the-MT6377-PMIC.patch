@@ -1,7 +1,7 @@
 From 83f61e5df439f6ed9e6da7aa8a5ea34fa6c70285 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 102/307] arm64: configs: xt2575: enable SPMI and the MT6377
+Subject: [PATCH 102/315] arm64: configs: xt2575: enable SPMI and the MT6377
  PMIC core
 
 As modules, loaded by hand while the PMIC support is brought up.

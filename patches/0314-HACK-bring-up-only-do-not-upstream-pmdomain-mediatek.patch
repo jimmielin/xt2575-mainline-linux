@@ -1,7 +1,7 @@
-From ef91590c90c74245810553a50bec91ac2dd244d5 Mon Sep 17 00:00:00 2001
+From c0baf6c69c0691b2d4f40709cfffbe6041d7e033 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 306/307] HACK (bring-up only, do not upstream): pmdomain:
+Subject: [PATCH 314/315] HACK (bring-up only, do not upstream): pmdomain:
  mediatek: log bus protection timeouts with the SMI gate states
 
 genpd ignores power-off failures in the noirq phase of system suspend,

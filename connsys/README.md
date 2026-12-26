@@ -62,5 +62,7 @@ same SoC).
 - For Plasma (tray applet, Settings page, pairing agent), install
   `bluedevil`.
 
-Suspend support in WMT/STP is not done. None of this is upstreamable: a mainline CONNSYS
-driver would be a separate project.
+Suspend support in WMT/STP is not done. The STP power save lock and `btmtk_stp` are
+deliberately not system wakeup sources (patch 0012): as such they aborted every suspend
+requested by a desktop that saves `/sys/power/wakeup_count` first, as KDE's PowerDevil does.
+None of this is upstreamable: a mainline CONNSYS driver would be a separate project.

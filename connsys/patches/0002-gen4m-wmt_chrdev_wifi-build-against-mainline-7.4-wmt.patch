@@ -1,7 +1,7 @@
 From 736aaaebb48351f26866a3539cb8210dbb6f8ec7 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Tue, 8 Dec 2026 13:23:53 -0500
-Subject: [PATCH 02/11] gen4m, wmt_chrdev_wifi build against mainline 7.4;
+Subject: [PATCH 02/12] gen4m, wmt_chrdev_wifi build against mainline 7.4;
  wmt-init helper
 
 ---

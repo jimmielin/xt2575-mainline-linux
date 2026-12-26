@@ -1,7 +1,7 @@
 From 5c46a9a3ea2437c150eea6a437b8fa9b2e0a2220 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 198/307] iommu/mediatek: add MT6835 multimedia IOMMU support
+Subject: [PATCH 198/315] iommu/mediatek: add MT6835 multimedia IOMMU support
 
 One IOMMU serves every multimedia larb of the MT6835. Only bank 0 is
 used. The fault IDs carry a 3-bit sub-common field; the larb remap

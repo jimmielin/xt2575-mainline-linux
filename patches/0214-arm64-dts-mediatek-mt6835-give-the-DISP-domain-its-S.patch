@@ -1,7 +1,7 @@
 From f5c9a3ca3c97b2110c3d278a137f3e678e620e10 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 214/307] arm64: dts: mediatek: mt6835: give the DISP domain
+Subject: [PATCH 214/315] arm64: dts: mediatek: mt6835: give the DISP domain
  its SMI clocks
 
 Powering the DISP domain off timed out in system suspend: by the noirq

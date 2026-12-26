@@ -1,7 +1,7 @@
 From d01fb9a51da46e6d04f4a3bdd5b18602982b3b48 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 167/307] arm64: dts: mediatek: sycamore: add the touchscreen
+Subject: [PATCH 167/315] arm64: dts: mediatek: sycamore: add the touchscreen
 
 The touch side of the Himax HX83102J on SPI3. Its firmware comes from the
 stock vendor partition and is downloaded at every power-up. Reports are

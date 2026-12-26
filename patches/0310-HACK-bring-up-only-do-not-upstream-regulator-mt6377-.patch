@@ -1,7 +1,7 @@
-From 0ee5edb2ca111e799ed67ea28a3f720a703d079f Mon Sep 17 00:00:00 2001
+From 8322385f451476512b6cab0a95ce821183d54f83 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 302/307] HACK (bring-up only, do not upstream): regulator:
+Subject: [PATCH 310/315] HACK (bring-up only, do not upstream): regulator:
  mt6377: log the state of every output at probe
 
 Request bit, voltage selection and the hardware status register of each output, to compare with the vendor configuration before the driver may change anything.

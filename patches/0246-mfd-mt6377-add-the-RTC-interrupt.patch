@@ -1,7 +1,7 @@
 From 4b3e36671d5607dc7ac08eac45a3ba42260e65d5 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 246/307] mfd: mt6377: add the RTC interrupt
+Subject: [PATCH 246/315] mfd: mt6377: add the RTC interrupt
 
 The SCK group's first interrupt, number 96 in the PMIC's numbering, is
 the RTC alarm. Add it so the RTC driver can request it.

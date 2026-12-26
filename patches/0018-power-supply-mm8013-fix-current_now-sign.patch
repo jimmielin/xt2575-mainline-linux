@@ -1,7 +1,7 @@
 From 17ff9d563c78dbdbce64990e4b816323e9f94787 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Fri, 25 Dec 2026 12:45:31 -0500
-Subject: [PATCH 018/307] power: supply: mm8013: fix current_now sign
+Subject: [PATCH 018/315] power: supply: mm8013: fix current_now sign
 
 The MM8013 driver has the wrong current_now convention instead of using
 negative values while discharging and positive values while charging

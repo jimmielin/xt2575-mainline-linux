@@ -1,7 +1,7 @@
 From 84fd63b2f82efee3f0d55c812a0564a370b8ada0 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 151/307] dt-bindings: gpu: mali-bifrost: add MediaTek MT6835
+Subject: [PATCH 151/315] dt-bindings: gpu: mali-bifrost: add MediaTek MT6835
 
 MT6835 has a two-core Mali-G57 (Valhall JM) with one power domain per core, integrated like MT8370's.
 ---

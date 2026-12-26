@@ -1,7 +1,7 @@
 From 6ca8a63a561aa0a47bc21ab5acd868aa11c89237 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 073/307] soc: mediatek: mtk-lk-fb: clear LK's last screen
+Subject: [PATCH 073/315] soc: mediatek: mtk-lk-fb: clear LK's last screen
  before the console starts
 
 fbcon only redraws the cells it writes, so LK's logo and boot-state text

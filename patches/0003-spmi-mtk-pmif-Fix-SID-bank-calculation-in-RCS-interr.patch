@@ -1,7 +1,7 @@
 From e146f5b2095e98b77ce3f3761b9a1a00b8ec37ab Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 003/307] spmi: mtk-pmif: Fix SID bank calculation in RCS
+Subject: [PATCH 003/315] spmi: mtk-pmif: Fix SID bank calculation in RCS
  interrupt handler
 
 Each SPMI_SLV_x_y_EINT register holds four 8-bit slave status fields.

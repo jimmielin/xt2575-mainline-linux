@@ -1,7 +1,7 @@
 From 39d01f116d1a10582a2d3ee262d6e79934034105 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Fri, 25 Dec 2026 19:26:39 -0500
-Subject: [PATCH 041/307] ==== xt2575: carry ====
+Subject: [PATCH 041/315] ==== xt2575: carry ====
 
 Section marker (empty commit). Our bring-up work not yet split into an
 upstream series: DT nodes and config for the series above, and drivers

@@ -1,7 +1,7 @@
 From 852c3f90fce260476edfa5ba4d400d6ca53f86e4 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 192/307] drm/mediatek: mtk_dsi: leave the clock lane word
+Subject: [PATCH 192/315] drm/mediatek: mtk_dsi: leave the clock lane word
  count alone with DSC
 
 The DSC pixel-stream setup programmed HSTX_CKL_WC with the compressed word count. MediaTek's driver never writes it (reset value 0x10000); with the BOE/HX83102J panel, which runs a non-continuous clock, the programmed value left lines of the picture duplicated or shifted at fixed rows.

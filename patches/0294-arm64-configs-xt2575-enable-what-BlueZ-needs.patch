@@ -1,7 +1,7 @@
 From e199330d0b148cb38abc0b1fadf7250265f85429 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 23 Dec 2026 15:01:11 -0500
-Subject: [PATCH 294/307] arm64: configs: xt2575: enable what BlueZ needs
+Subject: [PATCH 294/315] arm64: configs: xt2575: enable what BlueZ needs
 
 UHID for Bluetooth LE keyboards and mice, BNEP for network access, and the
 AF_ALG hash and cipher sockets that bluetoothd uses for the GATT database

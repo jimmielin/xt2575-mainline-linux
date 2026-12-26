@@ -1,7 +1,7 @@
 From 822ce352d5585155eb8448a899efa7f36a89f870 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 078/307] arm64: dts: mediatek: mt6835: add the power domains
+Subject: [PATCH 078/315] arm64: dts: mediatek: mt6835: add the power domains
 
 Add the SCPSYS power controller with its domain tree (multimedia domains
 below mm_infra, GPU domains below mfg0) and the register blocks it uses

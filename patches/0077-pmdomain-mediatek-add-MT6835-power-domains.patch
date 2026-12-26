@@ -1,7 +1,7 @@
 From 364774f0e09c28aa4f7cfcc82885df83e963d37f Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 077/307] pmdomain: mediatek: add MT6835 power domains
+Subject: [PATCH 077/315] pmdomain: mediatek: add MT6835 power domains
 
 Add the 17 SPM-controlled power domains of MT6835 (the modem and APU
 domains are left out). Domains report their state through the

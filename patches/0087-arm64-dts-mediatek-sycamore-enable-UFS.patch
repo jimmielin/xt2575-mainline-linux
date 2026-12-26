@@ -1,7 +1,7 @@
 From 667afc2ac8f79a800767e1a03c6933d95492985f Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 087/307] arm64: dts: mediatek: sycamore: enable UFS
+Subject: [PATCH 087/315] arm64: dts: mediatek: sycamore: enable UFS
 
 The tablet has a 128 GB FORESEE C2G072 (UFS 2.2) linked at HS-G3 with one
 lane per direction. VCC comes from the PMIC's VEMC LDO, described as a

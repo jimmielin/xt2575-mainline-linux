@@ -1,7 +1,7 @@
 From b9288c1e2a0aeb94f1588febe85052835874e604 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 216/307] Input: mtk-pmic-keys - do not report the press that
+Subject: [PATCH 216/315] Input: mtk-pmic-keys - do not report the press that
  wakes the system
 
 When a wakeup-enabled key wakes the system from suspend, its interrupt is

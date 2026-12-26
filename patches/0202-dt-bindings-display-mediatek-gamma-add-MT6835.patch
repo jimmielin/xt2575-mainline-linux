@@ -1,7 +1,7 @@
 From ed547478060dd8683c7d86f39e054223c29d149c Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 202/307] dt-bindings: display: mediatek: gamma: add MT6835
+Subject: [PATCH 202/315] dt-bindings: display: mediatek: gamma: add MT6835
 
 The MT6835 display gamma block has the 12-bit LUT in four banks of 256
 entries, red/green in the first LUT window and blue in the second, like

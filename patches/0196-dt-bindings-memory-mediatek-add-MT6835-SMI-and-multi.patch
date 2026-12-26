@@ -1,7 +1,7 @@
 From 50316499d9768604dfc39647f2cb83e9e32f567d Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 196/307] dt-bindings: memory: mediatek: add MT6835 SMI and
+Subject: [PATCH 196/315] dt-bindings: memory: mediatek: add MT6835 SMI and
  multimedia IOMMU
 
 Add the MT6835 SMI common and larb compatibles, the multimedia IOMMU

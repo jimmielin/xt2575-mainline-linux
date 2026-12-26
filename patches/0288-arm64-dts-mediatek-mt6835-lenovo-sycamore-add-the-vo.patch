@@ -1,7 +1,7 @@
 From 822941414d5e7474f3565d160d4d35b26542af86 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 288/307] arm64: dts: mediatek: mt6835-lenovo-sycamore: add the
+Subject: [PATCH 288/315] arm64: dts: mediatek: mt6835-lenovo-sycamore: add the
  volume-up key
 
 The volume-up button is on the SoC keypad, as key 0, with its column

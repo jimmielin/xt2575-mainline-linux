@@ -1,7 +1,7 @@
 From 8e6de12f95cdcda651d16dfd06b29fdf5db882c4 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 221/307] drm/mediatek: reprogram gamma and CTM on every
+Subject: [PATCH 221/315] drm/mediatek: reprogram gamma and CTM on every
  modeset
 
 The colour blocks lose their tables when the display power domain goes

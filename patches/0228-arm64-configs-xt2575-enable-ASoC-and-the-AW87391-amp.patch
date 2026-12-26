@@ -1,7 +1,7 @@
 From e3ee1adb960f1af66dc5100141c90c8e9ecf9e7e Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 228/307] arm64: configs: xt2575: enable ASoC and the AW87391
+Subject: [PATCH 228/315] arm64: configs: xt2575: enable ASoC and the AW87391
  amplifier driver
 
 ---

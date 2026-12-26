@@ -1,7 +1,7 @@
 From d4cfcd7c180cafd63a529dd404525af54a4b2885 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 172/307] arm64: dts: mediatek: mt6835: add the display mmsys
+Subject: [PATCH 172/315] arm64: dts: mediatek: mt6835: add the display mmsys
 
 ---
  arch/arm64/boot/dts/mediatek/mt6835.dtsi | 7 +++++++

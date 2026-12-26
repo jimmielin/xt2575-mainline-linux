@@ -1,7 +1,7 @@
 From aae00a752987c1cc0699dc70e2a59236a49c67fb Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 124/307] rtc: mt6397: allow setting the time on MT6377
+Subject: [PATCH 124/315] rtc: mt6397: allow setting the time on MT6377
 
 The MT6377 can gate the RTC's 32 kHz and main clocks through its
 SCK_TOP clock gate register; values written to the time counters only

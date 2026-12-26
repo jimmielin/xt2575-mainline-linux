@@ -1,7 +1,7 @@
 From d8a50afbd6de525cb0fbb8ccb9ebff9f6ea5ed7b Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 075/307] dt-bindings: mfd: syscon: add MediaTek MT6835 bus
+Subject: [PATCH 075/315] dt-bindings: mfd: syscon: add MediaTek MT6835 bus
  protection blocks
 
 The MT6835 power controller sets and clears bus protection in the VLPCFG,

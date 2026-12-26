@@ -1,7 +1,7 @@
 From ff3f6dc95d11b8519716f43fea9057d74f119f82 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 189/307] Input: himax_hx83102j: follow the panel
+Subject: [PATCH 189/315] Input: himax_hx83102j: follow the panel
 
 The HX83102J is a touch and display driver in one chip: a panel reset also resets the touch controller and wipes its zero-flash firmware. With a 'panel' link, register as a DRM panel follower and (re)start the controller from a work item after every panel power on, masking the interrupt before the panel powers off. Without one, start at probe as before.
 ---

@@ -1,7 +1,7 @@
 From 748bc2e6c20d159c79178e5fe696cc6ec01897ba Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 237/307] arm64: dts: mediatek: sycamore: add audio
+Subject: [PATCH 237/315] arm64: dts: mediatek: sycamore: add audio
 
 Enable the audio front end with its MTKAIF pins, describe the MT6377 codec
 and its VAUD28 supply, and add the sound card: the four speaker

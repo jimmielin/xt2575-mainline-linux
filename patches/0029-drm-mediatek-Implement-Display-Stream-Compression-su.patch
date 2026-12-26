@@ -1,7 +1,7 @@
 From ad03e4c7690d0f77aa02a3e4bf44b3a19ed1c8a0 Mon Sep 17 00:00:00 2001
 From: AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>
 Date: Sun, 13 Dec 2026 00:13:10 -0500
-Subject: [PATCH 029/307] drm/mediatek: Implement Display Stream Compression
+Subject: [PATCH 029/315] drm/mediatek: Implement Display Stream Compression
  support
 
 Add a real driver for the Display Stream Compression (DSC) Display

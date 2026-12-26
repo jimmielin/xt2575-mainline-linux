@@ -1,7 +1,7 @@
 From dfe8f5a11ab667f42074eb6e57445cd303ee5fa6 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 273/307] arm64: dts: mediatek: mt6835: use the UFS
+Subject: [PATCH 273/315] arm64: dts: mediatek: mt6835: use the UFS
  configuration reset controllers
 
 Describe the UFS AO and PDN configuration blocks as the MediaTek reset

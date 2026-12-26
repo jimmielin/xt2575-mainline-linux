@@ -1,7 +1,7 @@
 From 5dfaafcaefd06a97bedfdbd04dd1689b49d1a0b0 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 082/307] arm64: dts: mediatek: mt6835: do not wait for drivers
+Subject: [PATCH 082/315] arm64: dts: mediatek: mt6835: do not wait for drivers
  of the bus protection blocks
 
 The VLPCFG, CAM_SUB0/1 and EMI bus blocks are only register maps for the

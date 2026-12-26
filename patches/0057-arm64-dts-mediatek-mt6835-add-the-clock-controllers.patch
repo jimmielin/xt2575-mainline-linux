@@ -1,7 +1,7 @@
 From 75c2b73d0e0f5612680e5300d9a3f946ca9b4d45 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 057/307] arm64: dts: mediatek: mt6835: add the clock
+Subject: [PATCH 057/315] arm64: dts: mediatek: mt6835: add the clock
  controllers
 
 Add the 32 kHz and ULPOSC root clocks and the apmixedsys, topckgen,

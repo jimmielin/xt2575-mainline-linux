@@ -1,7 +1,7 @@
 From 87e5e1a725e9e26b371cbfeaec08aee747e7d729 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 219/307] soc: mediatek: mmsys: bypass the mux shadow registers
+Subject: [PATCH 219/315] soc: mediatek: mmsys: bypass the mux shadow registers
  on MT6835
 
 The MT6835 mux selections are double-buffered and only take effect at

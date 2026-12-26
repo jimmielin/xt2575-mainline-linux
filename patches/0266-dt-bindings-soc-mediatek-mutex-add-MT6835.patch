@@ -1,7 +1,7 @@
 From afdaff604b9cb60767864bc766e66855db1d1a11 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 266/307] dt-bindings: soc: mediatek: mutex: add MT6835
+Subject: [PATCH 266/315] dt-bindings: soc: mediatek: mutex: add MT6835
 
 The MT6835 display mutex has its own assignment of module bits,
 so it gets a compatible of its own.

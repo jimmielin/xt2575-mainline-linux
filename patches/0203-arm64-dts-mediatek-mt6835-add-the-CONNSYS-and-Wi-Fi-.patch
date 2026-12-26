@@ -1,7 +1,7 @@
 From 700d843b394b753cb76b5246ec2f6acfe1633a5e Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 203/307] arm64: dts: mediatek: mt6835: add the CONNSYS and
+Subject: [PATCH 203/315] arm64: dts: mediatek: mt6835: add the CONNSYS and
  Wi-Fi nodes
 
 The bootloader loads the connectivity firmware (the connsys_bt partition)

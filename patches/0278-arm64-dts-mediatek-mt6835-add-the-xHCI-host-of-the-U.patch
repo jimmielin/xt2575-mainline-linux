@@ -1,7 +1,7 @@
 From 8aba5d834e1d48b9e4c7c88905c2bcef611ca2d5 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 278/307] arm64: dts: mediatek: mt6835: add the xHCI host of
+Subject: [PATCH 278/315] arm64: dts: mediatek: mt6835: add the xHCI host of
  the USB controller
 
 The xHCI host shares the IP port control registers with the MTU3

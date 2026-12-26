@@ -1,7 +1,7 @@
 From 07e6b33138601391dbf0e68a403f7f7e46dc374d Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 229/307] ASoC: mediatek: common: support memif enables with
+Subject: [PATCH 229/315] ASoC: mediatek: common: support memif enables with
  set and clear registers
 
 On MT6835 the memif enable bits moved out of AFE_DAC_CON0 into a status

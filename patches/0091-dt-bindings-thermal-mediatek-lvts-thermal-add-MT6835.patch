@@ -1,7 +1,7 @@
 From 7ee0bc56939f823bd3f99abebe00b2dd8f3260e5 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 091/307] dt-bindings: thermal: mediatek,lvts-thermal: add
+Subject: [PATCH 091/315] dt-bindings: thermal: mediatek,lvts-thermal: add
  MT6835
 
 MT6835 has an AP and an MCU LVTS domain (18 sensors). The boot firmware

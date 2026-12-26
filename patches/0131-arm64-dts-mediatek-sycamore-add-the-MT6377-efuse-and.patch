@@ -1,7 +1,7 @@
 From f7800c7b940db066afb17402c1c132380b40e54f Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 131/307] arm64: dts: mediatek: sycamore: add the MT6377 efuse
+Subject: [PATCH 131/315] arm64: dts: mediatek: sycamore: add the MT6377 efuse
  and PMIC thermal zones
 
 Describe the MT6377 efuse with the temperature calibration cell, hand

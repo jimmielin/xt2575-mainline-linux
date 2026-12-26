@@ -1,7 +1,7 @@
 From 9527f5ee7c6fad52a1b5e9c8d04d3f028e887635 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 174/307] arm64: configs: xt2575: enable mmsys and its clock
+Subject: [PATCH 174/315] arm64: configs: xt2575: enable mmsys and its clock
  gates
 
 ---

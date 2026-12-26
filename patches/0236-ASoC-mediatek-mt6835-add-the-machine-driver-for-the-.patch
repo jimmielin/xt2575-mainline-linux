@@ -1,7 +1,7 @@
 From d1c035805fc3a5484b5a475f973d1b74d177790d Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 236/307] ASoC: mediatek: mt6835: add the machine driver for
+Subject: [PATCH 236/315] ASoC: mediatek: mt6835: add the machine driver for
  the MT6377 codec
 
 Front ends DL1-DL3 and UL1-UL2, one ADDA back end whose codec comes from

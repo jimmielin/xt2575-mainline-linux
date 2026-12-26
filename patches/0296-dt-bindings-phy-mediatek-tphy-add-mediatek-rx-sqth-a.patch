@@ -1,7 +1,7 @@
 From d46890c4d6414d36d54ef676ae21e1cd6f2c1c90 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Fri, 25 Dec 2026 18:32:19 -0500
-Subject: [PATCH 296/307] dt-bindings: phy: mediatek,tphy: add mediatek,rx-sqth
+Subject: [PATCH 296/315] dt-bindings: phy: mediatek,tphy: add mediatek,rx-sqth
  and mediatek,rev4
 
 MediaTek's device trees tune two more fields of a USB 2.0 port's

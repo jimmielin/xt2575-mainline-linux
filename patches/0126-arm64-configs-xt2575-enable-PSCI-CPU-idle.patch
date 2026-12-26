@@ -1,7 +1,7 @@
 From d71cb2dad3bc816479e4f9051db13c0a7637b7d4 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 126/307] arm64: configs: xt2575: enable PSCI CPU idle
+Subject: [PATCH 126/315] arm64: configs: xt2575: enable PSCI CPU idle
 
 ---
  arch/arm64/configs/xt2575_bringup.config | 5 +++++

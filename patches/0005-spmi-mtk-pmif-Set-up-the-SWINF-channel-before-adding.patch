@@ -1,7 +1,7 @@
 From 344017f3bdec30c93ae7d65afc8fb59b9ebf5e00 Mon Sep 17 00:00:00 2001
 From: Chris Chen <chris-qj.chen@mediatek.com>
 Date: Thu, 10 Dec 2026 11:34:40 +0100
-Subject: [PATCH 005/307] spmi: mtk-pmif: Set up the SWINF channel before
+Subject: [PATCH 005/315] spmi: mtk-pmif: Set up the SWINF channel before
  adding the buses
 
 The SWINF channel registers are only filled in once all the buses have

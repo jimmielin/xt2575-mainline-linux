@@ -1,7 +1,7 @@
 From 4064b97dc0aea0bdd0e2139a88876002c509e953 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 043/307] soc: mediatek: add LK escape driver for bring-up
+Subject: [PATCH 043/315] soc: mediatek: add LK escape driver for bring-up
 
 Sets the TOPRGU persistent reboot mode to 'bootloader' early in boot
 (stage kernel, vendor crash flag clear), and restarts immediately when

@@ -1,7 +1,7 @@
 From ade5b707da7e1d5f30f41d525d6fb35d05dbd54a Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 235/307] ASoC: dt-bindings: mediatek: add the MT6835 sound
+Subject: [PATCH 235/315] ASoC: dt-bindings: mediatek: add the MT6835 sound
  card with the MT6377 codec
 
 ---

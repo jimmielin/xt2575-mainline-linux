@@ -1,7 +1,7 @@
 From 5226fd24a8d5fec20d4afe7801704a41fbc4670f Mon Sep 17 00:00:00 2001
 From: AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>
 Date: Sun, 13 Dec 2026 00:13:11 -0500
-Subject: [PATCH 040/307] drm/mediatek: Add Write DMA (WDMA) Engine for
+Subject: [PATCH 040/315] drm/mediatek: Add Write DMA (WDMA) Engine for
  Writeback support
 
 Add a basic driver for the Write DMA Engine and initial compatible

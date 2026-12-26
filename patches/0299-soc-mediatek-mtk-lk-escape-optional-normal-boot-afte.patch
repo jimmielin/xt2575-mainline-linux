@@ -1,7 +1,7 @@
 From a823d417eae178dc4386dbfcc46aa86ac8154b95 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Fri, 25 Dec 2026 18:32:51 -0500
-Subject: [PATCH 299/307] soc: mediatek: mtk-lk-escape: optional normal boot
+Subject: [PATCH 299/315] soc: mediatek: mtk-lk-escape: optional normal boot
  after a panic
 
 Every panic ends in fastboot. That protects a tablet whose kernel cannot

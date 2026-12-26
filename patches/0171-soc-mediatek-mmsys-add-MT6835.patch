@@ -1,7 +1,7 @@
 From 5cbc991c892875db31844b93ef296c7b8da274cd Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 171/307] soc: mediatek: mmsys: add MT6835
+Subject: [PATCH 171/315] soc: mediatek: mmsys: add MT6835
 
 Clock driver only for now; the routing table follows with the display pipeline.
 ---

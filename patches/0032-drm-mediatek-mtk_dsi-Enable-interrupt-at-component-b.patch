@@ -1,7 +1,7 @@
 From 45b3eea3a4bb03c468c723417a7956990a224564 Mon Sep 17 00:00:00 2001
 From: AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>
 Date: Sun, 13 Dec 2026 00:13:11 -0500
-Subject: [PATCH 032/307] drm/mediatek: mtk_dsi: Enable interrupt at component
+Subject: [PATCH 032/315] drm/mediatek: mtk_dsi: Enable interrupt at component
  bind time
 
 Having the DSI interrupt enabled before actually binding the DSI

@@ -1,7 +1,7 @@
 From f8e821acad96b1f4ca204e5a92ec950704640337 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 147/307] arm64: dts: mediatek: sycamore: add the MT6319 GPU
+Subject: [PATCH 147/315] arm64: dts: mediatek: sycamore: add the MT6319 GPU
  supply
 
 The MT6319 buck PMIC at SPMI USID 3 feeds the GPU from vbuck3 (750 mV at boot). vbuck1/vbuck2 and vbuck4 feed the modem and stay undescribed. vbuck3 is always-on until the GPU power domain holds it.

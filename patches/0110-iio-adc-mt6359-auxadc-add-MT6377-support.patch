@@ -1,7 +1,7 @@
 From 590b524414b58592bd5200aee43ce25e96ca2c4f Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 110/307] iio: adc: mt6359-auxadc: add MT6377 support
+Subject: [PATCH 110/315] iio: adc: mt6359-auxadc: add MT6377 support
 
 The MT6377 AUXADC works like the MT6363 one on SPMI (same request bits,
 data base, ready handshake and reference voltage) but has its request

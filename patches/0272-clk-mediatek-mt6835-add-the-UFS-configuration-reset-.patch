@@ -1,7 +1,7 @@
 From a64635218504b345a6ffadea440a527eceff16f4 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 272/307] clk: mediatek: mt6835: add the UFS configuration
+Subject: [PATCH 272/315] clk: mediatek: mt6835: add the UFS configuration
  reset controllers
 
 The UFS AO and PDN configuration blocks hold the UFS host's software

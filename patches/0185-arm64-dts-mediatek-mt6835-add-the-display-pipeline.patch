@@ -1,7 +1,7 @@
 From a974c70b7e48da2705cbbb195d35fdd2c14582e0 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 185/307] arm64: dts: mediatek: mt6835: add the display
+Subject: [PATCH 185/315] arm64: dts: mediatek: mt6835: add the display
  pipeline
 
 mutex, OVL0, OVL1_2L, RDMA0, C3D0, COLOR0, CCORR0, AAL0, GAMMA0, POSTMASK0, DITHER0, DSC0, DSI0 and the MIPI D-PHY. No SMI/IOMMU nodes yet: the bootloader leaves the display's SMI ports untranslated and the engines fetch physical addresses.

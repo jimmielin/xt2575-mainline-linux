@@ -1,7 +1,7 @@
 From 4fd5c40c1cf18019d3795e2d6544174309770ca7 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 226/307] ASoC: codecs: aw87390: support an ACF-driven AW87391
+Subject: [PATCH 226/315] ASoC: codecs: aw87390: support an ACF-driven AW87391
 
 Bind "awinic,aw87391" to the ACF-driven component used for the AW87390,
 and take the ACF file name from firmware-name when the board sets it.

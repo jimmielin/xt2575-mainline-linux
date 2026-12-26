@@ -1,7 +1,7 @@
 From 8e82ff55564491a152334b8ba2ad5a59f267000a Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 206/307] arm64: dts: mediatek: sycamore: enable i2c1 and i2c9
+Subject: [PATCH 206/315] arm64: dts: mediatek: sycamore: enable i2c1 and i2c9
  on the SCP's sensor pins
 
 The accelerometer, light and SAR sensors sit on two of the SCP's I2C

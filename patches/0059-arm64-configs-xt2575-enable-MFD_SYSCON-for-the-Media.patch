@@ -1,7 +1,7 @@
 From 7bbabd46caab63e3692bd883fc48eb5bf31da516 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 059/307] arm64: configs: xt2575: enable MFD_SYSCON for the
+Subject: [PATCH 059/315] arm64: configs: xt2575: enable MFD_SYSCON for the
  MediaTek clock drivers
 
 The MediaTek mux and gate code gets its registers through

@@ -1,7 +1,7 @@
 From 103ddc93fd441b33e3080b1df6fc62d5aaae90ab Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 105/307] arm64: dts: mediatek: sycamore: add the MT6377
+Subject: [PATCH 105/315] arm64: dts: mediatek: sycamore: add the MT6377
  regulators node
 
 No outputs are described yet; the driver only reads back their state.

@@ -1,7 +1,7 @@
 From 06ba48e5ccb9b966ec196264e0315a2c8ae53cb5 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 205/307] arm64: dts: mediatek: sycamore: add the region node
+Subject: [PATCH 205/315] arm64: dts: mediatek: sycamore: add the region node
  the bootloader checks
 
 Lenovo's LK checks the device's sales region before a normal boot: it

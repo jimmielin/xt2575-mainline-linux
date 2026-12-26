@@ -1,7 +1,7 @@
 From 56a246541f0c31cd4de88777bb1ebaca9937bbb9 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:10:54 -0500
-Subject: [PATCH 016/307] pinctrl: mediatek: add MT6835 pinctrl driver
+Subject: [PATCH 016/315] pinctrl: mediatek: add MT6835 pinctrl driver
 
 Add a paris-based pin controller driver with EINT support for the
 MediaTek MT6835 SoC.

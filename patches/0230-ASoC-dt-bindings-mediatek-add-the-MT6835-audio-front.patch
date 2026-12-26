@@ -1,7 +1,7 @@
 From 93d63018d095cdca90867f2db94073c22b92e511 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 230/307] ASoC: dt-bindings: mediatek: add the MT6835 audio
+Subject: [PATCH 230/315] ASoC: dt-bindings: mediatek: add the MT6835 audio
  front end
 
 ---

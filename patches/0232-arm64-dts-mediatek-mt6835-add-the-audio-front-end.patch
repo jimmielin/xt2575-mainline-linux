@@ -1,7 +1,7 @@
 From 693809e6b6c7bdd5898d6ec9faaf8a4fa532d57d Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 232/307] arm64: dts: mediatek: mt6835: add the audio front end
+Subject: [PATCH 232/315] arm64: dts: mediatek: mt6835: add the audio front end
 
 ---
  arch/arm64/boot/dts/mediatek/mt6835.dtsi | 41 ++++++++++++++++++++++++

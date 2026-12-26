@@ -1,7 +1,7 @@
 From a5ca3de621b3907b1c6991aaaa41a60ce35efd11 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 180/307] drm/mediatek: add a relay-mode C3D component
+Subject: [PATCH 180/315] drm/mediatek: add a relay-mode C3D component
 
 MT6835's C3D sits on the main path; the driver puts it in relay mode, which passes pixels through unchanged, and bypasses its shadow registers so the configuration applies at once.
 ---

@@ -1,7 +1,7 @@
 From 46a61066c6f2a3bb5272b52e7ce01880527dd5f6 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 253/307] dt-bindings: mfd: mediatek,mt6377: drop
+Subject: [PATCH 253/315] dt-bindings: mfd: mediatek,mt6377: drop
  #address-cells and #size-cells
 
 None of the PMIC's child nodes has a reg property, so the cell counts

@@ -1,7 +1,7 @@
 From fe93abf5acae8c4d5144d51eea525320d3bbbf89 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 066/307] dt-bindings: i2c: i2c-mt65xx: add MT6835
+Subject: [PATCH 066/315] dt-bindings: i2c: i2c-mt65xx: add MT6835
 
 The MT6835 I2C controllers use the MT8188 register layout.
 ---

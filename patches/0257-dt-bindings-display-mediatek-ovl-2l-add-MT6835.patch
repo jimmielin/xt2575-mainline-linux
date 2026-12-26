@@ -1,7 +1,7 @@
 From 50f041414b71136ce47f5675d4fdbbc0021a2564 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 257/307] dt-bindings: display: mediatek: ovl-2l: add MT6835
+Subject: [PATCH 257/315] dt-bindings: display: mediatek: ovl-2l: add MT6835
 
 The MT6835 2-layer OVL block is compatible with the MT8192 one.
 ---

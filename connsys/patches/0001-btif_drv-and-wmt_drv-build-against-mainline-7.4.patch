@@ -1,7 +1,7 @@
 From 4ed25399aeed85f5fe61442e19188b01eef63761 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Tue, 8 Dec 2026 12:47:32 -0500
-Subject: [PATCH 01/11] btif_drv and wmt_drv build against mainline 7.4
+Subject: [PATCH 01/12] btif_drv and wmt_drv build against mainline 7.4
 
 ---
  .gitignore                                    |  10 +

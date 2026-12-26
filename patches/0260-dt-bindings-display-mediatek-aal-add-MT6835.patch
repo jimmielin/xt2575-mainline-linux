@@ -1,7 +1,7 @@
 From b8e2a2aeb043c1c3e3e3d9eb793f672bc5365b49 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 260/307] dt-bindings: display: mediatek: aal: add MT6835
+Subject: [PATCH 260/315] dt-bindings: display: mediatek: aal: add MT6835
 
 The MT6835 AAL block is compatible with the MT8183 one.
 ---

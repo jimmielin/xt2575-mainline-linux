@@ -1,7 +1,7 @@
 From 4a82d5cbe37b694092ec03bcaf156e0a88801ac7 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 128/307] nvmem: add MediaTek MT6377 PMIC efuse driver
+Subject: [PATCH 128/315] nvmem: add MediaTek MT6377 PMIC efuse driver
 
 The MT6377 efuse is not mapped into the PMIC's register space: each
 16-bit row is fetched through a software-triggered read engine. Clock

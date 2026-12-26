@@ -1,7 +1,7 @@
 From a918d1142d937102f103e07deadb43989b2ee3be Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 063/307] arm64: configs: xt2575: enable gpio-keys and evdev
+Subject: [PATCH 063/315] arm64: configs: xt2575: enable gpio-keys and evdev
 
 ---
  arch/arm64/configs/xt2575_bringup.config | 6 ++++++

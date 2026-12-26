@@ -47,10 +47,10 @@ long-press reset.
 | Backlight | PWM | mainline `pwm-backlight` |
 | Touch: Himax HX83102J (no flash: the driver downloads its firmware at every power-up) | SPI3 | new zero-flash SPI driver; needs `himax_boe_fw.bin` from the stock vendor partition |
 | Fuel gauge: Mitsumi MM8013 | i2c3 0x55 | mainline `mm8013` (battery ID 103 accepted) |
-| Charger: SouthChip SC89601D (BQ25601-compatible) | i2c3 0x6b | mainline `bq256xx` with an SC89601D entry and an OTG VBUS regulator. Charging is limited to 4.52 V and 1.4 A. On a computer's USB port the charger limits its input to 500 mA, so the battery can drain under load (not fixed yet) |
+| Charger: SouthChip SC89601D (BQ25601-compatible) | i2c3 0x6b | mainline `bq256xx` with an SC89601D entry and an OTG VBUS regulator. Charging is limited to 4.52 V and 1.4 A. The input current limit comes from the charger's own detection on D+/D- (500 mA on a computer's port), unless the Type-C source advertises 1.5 A or 3 A on CC: then the driver uses that |
 | Second SC89601D (parallel fast charging) | i2c0 0x6b | left undescribed on purpose |
 | Speaker amplifiers: 4x Awinic AW87391 | i2c6 0x58–0x5b | mainline `aw87390`. Needs `aw87xxx_acf.bin` from the stock vendor partition |
-| Type-C port controller: WillSemi WUSB3812 (TCPCI 2.0) | i2c7 0x20 | new `tcpci_wusb3812` glue, under TCPM. USB PD is disabled for now |
+| Type-C port controller: WillSemi WUSB3812 (TCPCI 2.0) | i2c7 0x20 | new `tcpci_wusb3812` glue, under TCPM, built in, as a sink and USB device only. It tells the charger what current the source advertises. USB PD is disabled: nothing is received on CC yet |
 | Accelerometer: Bosch BMA530-family (chip ID 0xc0) | i2c9 0x18 | new `bma530` IIO driver |
 | Hall sensors | GPIO | `gpio-keys` (`SW_LID`, `SW_MACHINE_COVER`). Not tested with a folio cover: there is none here, so fixes for cover handling have to come as patches. A closed cover reads as a closed lid, and systemd then suspends the tablet; `HandleLidSwitch=ignore` in `logind.conf` turns that off |
 | Vibrator | GPIO 170 | `gpio-vibrator` |

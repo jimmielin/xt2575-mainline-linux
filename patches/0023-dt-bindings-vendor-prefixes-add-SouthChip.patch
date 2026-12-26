@@ -1,7 +1,7 @@
 From ea41b77f8a22fc0d4a44b9f3f17ac84fa0ed5cf9 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Mon, 7 Dec 2026 15:19:34 -0500
-Subject: [PATCH 023/307] dt-bindings: vendor-prefixes: add SouthChip
+Subject: [PATCH 023/315] dt-bindings: vendor-prefixes: add SouthChip
 
 SouthChip Semiconductor Technology (Shanghai) makes battery charger and
 power management ICs.

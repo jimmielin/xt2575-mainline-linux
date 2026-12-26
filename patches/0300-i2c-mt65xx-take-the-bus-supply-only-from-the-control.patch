@@ -1,0 +1,64 @@
+From da7c4d38d1033a2adfca2f9f0b2d23c3fdc1653b Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Fri, 25 Dec 2026 20:21:03 -0500
+Subject: [PATCH 300/315] i2c: mt65xx: take the bus supply only from the
+ controller's own node
+
+The driver looks up an optional "vbus" supply, the supply of the bus
+pull-ups, and enables it around every transfer. A supply lookup that
+finds no property in the device's own node goes on to search all the
+nodes below it, so the driver also takes the "vbus-supply" of a device
+on the bus. There the name means something else: for a USB Type-C port
+controller it is the supply that drives VBUS when the port is a source.
+Every transfer on that bus then switches VBUS on and off again.
+
+On the Moto Pad (2026) the Type-C port controller's VBUS supply is the
+charger's boost converter. With a source attached, each transfer on the
+bus made the charger try to boost against the source: it dropped its
+input for about a quarter of a second and detected the source again.
+With nothing attached and the boost converter switched on through the
+charger's register, the first transfer switched it off.
+
+Look the supply up only if the controller's node has the property.
+---
+ drivers/i2c/busses/i2c-mt65xx.c | 24 ++++++++++++++++++------
+ 1 file changed, 18 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/i2c/busses/i2c-mt65xx.c b/drivers/i2c/busses/i2c-mt65xx.c
+index 516a80ed96a5..a7903b6523e3 100644
+--- a/drivers/i2c/busses/i2c-mt65xx.c
++++ b/drivers/i2c/busses/i2c-mt65xx.c
+@@ -1415,12 +1415,24 @@ static int mtk_i2c_probe(struct platform_device *pdev)
+ 	i2c->adap.quirks = i2c->dev_comp->quirks;
+ 	i2c->adap.timeout = 2 * HZ;
+ 	i2c->adap.retries = 1;
+-	i2c->adap.bus_regulator = devm_regulator_get_optional(&pdev->dev, "vbus");
+-	if (IS_ERR(i2c->adap.bus_regulator)) {
+-		if (PTR_ERR(i2c->adap.bus_regulator) == -ENODEV)
+-			i2c->adap.bus_regulator = NULL;
+-		else
+-			return PTR_ERR(i2c->adap.bus_regulator);
++
++	/*
++	 * The bus supply is switched on for each transfer. A supply lookup
++	 * also searches the nodes below the controller's, where "vbus-supply"
++	 * means something else: the VBUS output of a USB Type-C port
++	 * controller on this bus, which must not be switched with the
++	 * transfers. So only look the supply up if the controller's own node
++	 * names one.
++	 */
++	if (of_property_present(pdev->dev.of_node, "vbus-supply")) {
++		i2c->adap.bus_regulator =
++			devm_regulator_get_optional(&pdev->dev, "vbus");
++		if (IS_ERR(i2c->adap.bus_regulator)) {
++			if (PTR_ERR(i2c->adap.bus_regulator) == -ENODEV)
++				i2c->adap.bus_regulator = NULL;
++			else
++				return PTR_ERR(i2c->adap.bus_regulator);
++		}
+ 	}
+ 
+ 	ret = mtk_i2c_parse_dt(pdev->dev.of_node, i2c);
+-- 
+2.56.1
+

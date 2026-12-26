@@ -1,7 +1,7 @@
 From e99f67f565d131b682c571c4a53c0a4b6e4ccda4 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 100/307] arm64: dts: mediatek: mt6835: add the SPMI controller
+Subject: [PATCH 100/315] arm64: dts: mediatek: mt6835: add the SPMI controller
 
 The PMIF and SPMI master have no clock gates of their own and run from
 the always-on VLP pwrap/SPMI muxes, which stand in for the three clocks

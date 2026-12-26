@@ -1,7 +1,7 @@
 From e59177b2e51b17719844fc5a7b703b616b5acb97 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 067/307] arm64: dts: mediatek: mt6835: add the I2C controllers
+Subject: [PATCH 067/315] arm64: dts: mediatek: mt6835: add the I2C controllers
 
 Add the twelve I2C controllers and the imp_iic_wrap clock controllers
 that gate them; interrupts, DMA channels and clock assignments follow

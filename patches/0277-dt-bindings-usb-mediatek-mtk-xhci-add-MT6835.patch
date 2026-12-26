@@ -1,7 +1,7 @@
 From 995886a59db58be029b7c6e284821e561d29dd8d Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 277/307] dt-bindings: usb: mediatek,mtk-xhci: add MT6835
+Subject: [PATCH 277/315] dt-bindings: usb: mediatek,mtk-xhci: add MT6835
 
 The MT6835 USB controller is an MTU3 dual-role controller whose xHCI host
 is described as its child node, as on MT8183.

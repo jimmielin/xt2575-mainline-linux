@@ -1,7 +1,7 @@
 From 7c40861e9a44b6edfd07677f13b8968a4bf5100b Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 156/307] drm/panfrost: add MediaTek MT6835 support
+Subject: [PATCH 156/315] drm/panfrost: add MediaTek MT6835 support
 
 MT6835 integrates a two-core Mali-G57 like MT8370, but its GPU clock gate sits in mfgcfg, a runtime-PM clock controller inside the GPU's top power domains (MFG0/MFG1). With MT8370's data the clock stays enabled while the GPU is runtime-suspended, so those domains, their SRAM and the GPU reference clock never power down.
 

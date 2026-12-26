@@ -1,7 +1,7 @@
 From d04733d8b621c831d302920b707744efb52ff2f5 Mon Sep 17 00:00:00 2001
 From: AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>
 Date: Sun, 13 Dec 2026 00:13:11 -0500
-Subject: [PATCH 039/307] dt-bindings: display: mediatek: wdma: Add compatibles
+Subject: [PATCH 039/315] dt-bindings: display: mediatek: wdma: Add compatibles
  for more SoCs
 
 Multiple MediaTek SoCs have the Write DMA hardware in their Display

@@ -1,7 +1,7 @@
 From 7ef658f3b0c440f96fdabe1605d8dfc44f754a6f Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Fri, 18 Dec 2026 16:56:29 -0500
-Subject: [PATCH 020/307] fixup! arm64: dts: mediatek: add Motorola Moto Pad
+Subject: [PATCH 020/315] fixup! arm64: dts: mediatek: add Motorola Moto Pad
  2026 (sycamore)
 
 Review (v1): "Does this device have only one variant with 8 GiB?"

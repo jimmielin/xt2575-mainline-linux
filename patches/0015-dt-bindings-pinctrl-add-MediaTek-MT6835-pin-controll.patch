@@ -1,7 +1,7 @@
 From 8929275e7ad6438b17e80ac4299499b5ad796ee8 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:10:45 -0500
-Subject: [PATCH 015/307] dt-bindings: pinctrl: add MediaTek MT6835 pin
+Subject: [PATCH 015/315] dt-bindings: pinctrl: add MediaTek MT6835 pin
  controller
 
 Add devicetree bindings for the MediaTek MT6835 pin controller

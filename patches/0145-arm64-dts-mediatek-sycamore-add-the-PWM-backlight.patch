@@ -1,7 +1,7 @@
 From d7b44506e693f8b197ad9851613a3171d0fa5ed2 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 145/307] arm64: dts: mediatek: sycamore: add the PWM backlight
+Subject: [PATCH 145/315] arm64: dts: mediatek: sycamore: add the PWM backlight
 
 The panel backlight is driven by the display PWM at the bootloader's 31.7 kHz period. Brightness uses pwm-backlight's built-in CIE 1931 table.
 ---

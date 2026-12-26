@@ -1,7 +1,7 @@
 From 5d305c5614ed04960ac06f50c20e8857220f65b6 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 138/307] power: supply: bq256xx: charge with the battery's
+Subject: [PATCH 138/315] power: supply: bq256xx: charge with the battery's
  current and voltage
 
 With a monitored battery, the driver programmed the chip's default

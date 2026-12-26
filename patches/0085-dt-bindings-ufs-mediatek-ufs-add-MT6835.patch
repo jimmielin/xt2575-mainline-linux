@@ -1,7 +1,7 @@
 From 66d2413ef7a5bb199a48305e0cf35c7d09f8980e Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 085/307] dt-bindings: ufs: mediatek,ufs: add MT6835
+Subject: [PATCH 085/315] dt-bindings: ufs: mediatek,ufs: add MT6835
 
 The MT6835 UFS host is compatible with MT8183's. It has two clocks (core
 and inline crypto), sits in a power domain and has three resets; its

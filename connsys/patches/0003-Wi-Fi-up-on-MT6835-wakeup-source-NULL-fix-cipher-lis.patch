@@ -1,7 +1,7 @@
 From fb7cb15b424c9943985aa32822d067a618506e14 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Tue, 8 Dec 2026 13:44:30 -0500
-Subject: [PATCH 03/11] Wi-Fi up on MT6835: wakeup-source NULL fix, cipher list
+Subject: [PATCH 03/12] Wi-Fi up on MT6835: wakeup-source NULL fix, cipher list
  dedup, eth_hw_addr_set, init error path
 
 ---

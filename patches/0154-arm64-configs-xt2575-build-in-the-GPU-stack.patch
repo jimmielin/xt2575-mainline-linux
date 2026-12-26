@@ -1,7 +1,7 @@
 From b92a1a321815d6fe527a9e7b249bf31b164a2619 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 154/307] arm64: configs: xt2575: build in the GPU stack
+Subject: [PATCH 154/315] arm64: configs: xt2575: build in the GPU stack
 
 panfrost, the MT6835 mfgcfg clocks and the MT6315/MT6319 regulators are
 built in: the root filesystem's module tree does not match this kernel.

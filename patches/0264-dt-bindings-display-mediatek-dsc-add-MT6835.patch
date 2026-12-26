@@ -1,7 +1,7 @@
 From 2f3b4f6110ec09e31836538dce24cbddf24918a6 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 264/307] dt-bindings: display: mediatek: dsc: add MT6835
+Subject: [PATCH 264/315] dt-bindings: display: mediatek: dsc: add MT6835
 
 The MT6835 DSC encoder sits in a DSC 1.1 wrapper that is programmed
 differently from the MT8195 one (picture width in 3-pixel groups,

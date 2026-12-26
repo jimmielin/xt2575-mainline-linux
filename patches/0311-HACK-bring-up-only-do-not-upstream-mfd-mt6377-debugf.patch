@@ -1,7 +1,7 @@
-From 0ac435223385e7dffc18a01f40e8c75f6be86fbb Mon Sep 17 00:00:00 2001
+From 409ce10b7d18bd458f7179430de76115750ddd26 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 303/307] HACK (bring-up only, do not upstream): mfd: mt6377:
+Subject: [PATCH 311/315] HACK (bring-up only, do not upstream): mfd: mt6377:
  debugfs peek at single PMIC registers
 
 ---

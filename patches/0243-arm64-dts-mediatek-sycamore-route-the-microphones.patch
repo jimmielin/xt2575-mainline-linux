@@ -1,7 +1,7 @@
 From 07ffcde3f5e1dc01e3f28c6c7a34921a5f72dae7 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 243/307] arm64: dts: mediatek: sycamore: route the microphones
+Subject: [PATCH 243/315] arm64: dts: mediatek: sycamore: route the microphones
 
 The built-in microphone is on the codec's AIN0 and the headset
 microphone on AIN1 (micbias 1, shared with jack detection); AIN2 is not

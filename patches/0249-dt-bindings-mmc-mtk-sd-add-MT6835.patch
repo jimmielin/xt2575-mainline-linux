@@ -1,7 +1,7 @@
 From 731c365009a0fdedf5ada209b6a7b16a943f382f Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 249/307] dt-bindings: mmc: mtk-sd: add MT6835
+Subject: [PATCH 249/315] dt-bindings: mmc: mtk-sd: add MT6835
 
 The MT6835 MSDC hosts work with the MT8183 programming model, including
 the separate top register block, so MT6835 falls back to it.

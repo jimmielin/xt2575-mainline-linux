@@ -1,7 +1,7 @@
 From e907a3ddfd69922157503901c59e7b2eccacee8d Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 244/307] ASoC: mediatek: mt6835-mt6377: limit the headphone
+Subject: [PATCH 244/315] ASoC: mediatek: mt6835-mt6377: limit the headphone
  volume to 0 dB
 
 The MT6377 headphone gain goes up to +8 dB. Above 0 dB a full-scale

@@ -1,7 +1,7 @@
 From 612444dc7735f01e474a2046ef4744d9292e2ac3 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 251/307] arm64: dts: mediatek: sycamore: enable the microSD
+Subject: [PATCH 251/315] arm64: dts: mediatek: sycamore: enable the microSD
  slot
 
 The microSD card sits in the SIM/microSD tray. The card is powered from

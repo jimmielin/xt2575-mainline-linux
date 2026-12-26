@@ -1,7 +1,7 @@
 From 1657df533e513f94b2c70da458c435d09d1af890 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 101/307] arm64: dts: mediatek: sycamore: add the MT6377 PMIC
+Subject: [PATCH 101/315] arm64: dts: mediatek: sycamore: add the MT6377 PMIC
 
 Enable the SPMI controller and describe the MT6377 main PMIC at USID 4.
 ---

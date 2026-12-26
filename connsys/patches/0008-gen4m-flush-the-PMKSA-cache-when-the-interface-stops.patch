@@ -1,7 +1,7 @@
 From 6f481ddb63de1092ddad32ff8cd8046c4f3b5448 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Sat, 19 Dec 2026 15:37:03 -0500
-Subject: [PATCH 08/11] gen4m: flush the PMKSA cache when the interface stops;
+Subject: [PATCH 08/12] gen4m: flush the PMKSA cache when the interface stops;
  stale entries broke WPA3-SAE reconnects
 
 cfg80211 refuses NL80211_CMD_DEL_PMKSA while the interface is down, and

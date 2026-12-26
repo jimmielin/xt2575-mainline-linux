@@ -1,7 +1,7 @@
 From 985fe104000ae80a95e68372e891409f3bc63d08 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 204/307] WIP connsys: BTIF node, MT6377 CONNSYS supplies,
+Subject: [PATCH 204/315] WIP connsys: BTIF node, MT6377 CONNSYS supplies,
  config (cfg80211, BT, MMC core, deflate)
 
 ---

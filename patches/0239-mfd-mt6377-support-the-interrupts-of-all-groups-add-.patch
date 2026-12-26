@@ -1,7 +1,7 @@
 From 8a0d3068d2432eb2329331a05c44153e8c9e9b7a Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 239/307] mfd: mt6377: support the interrupts of all groups,
+Subject: [PATCH 239/315] mfd: mt6377: support the interrupts of all groups,
  add the audio ones
 
 The interrupt chip covered only the PSC group (keys, battery and charger

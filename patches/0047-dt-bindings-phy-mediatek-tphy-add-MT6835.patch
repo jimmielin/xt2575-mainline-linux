@@ -1,7 +1,7 @@
 From dc57c53106aeb2d15aadc9fefcd5b2bbbc1ab0a8 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 047/307] dt-bindings: phy: mediatek,tphy: add MT6835
+Subject: [PATCH 047/315] dt-bindings: phy: mediatek,tphy: add MT6835
 
 The MT6835 USB PHY is a generic T-PHY v2, like the MT8186 one.
 ---

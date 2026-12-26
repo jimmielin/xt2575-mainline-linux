@@ -1,7 +1,7 @@
 From bc1efa1d04033adc091d20d04784b84bed8d4d53 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 274/307] arm64: configs: xt2575: drop the TI syscon reset
+Subject: [PATCH 274/315] arm64: configs: xt2575: drop the TI syscon reset
  driver
 
 The UFS resets now come from the MT6835 ufscfg reset controllers.

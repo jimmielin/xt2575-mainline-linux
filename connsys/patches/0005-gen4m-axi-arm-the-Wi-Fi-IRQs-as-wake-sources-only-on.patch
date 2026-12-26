@@ -1,7 +1,7 @@
 From 748868153fd264cd78a6ce5896f3637ef9f3580f Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Tue, 8 Dec 2026 18:12:30 -0500
-Subject: [PATCH 05/11] gen4m: axi: arm the Wi-Fi IRQs as wake sources only on
+Subject: [PATCH 05/12] gen4m: axi: arm the Wi-Fi IRQs as wake sources only on
  request, at suspend
 
 glBusSetIrq() armed the wlan interrupt(s) with enable_irq_wake() for the

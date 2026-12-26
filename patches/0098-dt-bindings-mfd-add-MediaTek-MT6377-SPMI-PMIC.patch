@@ -1,7 +1,7 @@
 From ae75eb7f16edf7dc06bb87d7ad389ec30d7c09c1 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 098/307] dt-bindings: mfd: add MediaTek MT6377 SPMI PMIC
+Subject: [PATCH 098/315] dt-bindings: mfd: add MediaTek MT6377 SPMI PMIC
 
 Add a binding for the MT6377, the main PMIC of MT6835 based devices. Its function blocks will be described as child nodes; for now the binding only covers the PMIC itself.
 ---

@@ -1,7 +1,7 @@
 From 5cbac2eb9b3866dd0d16f1e6a433e4ef0dc2a485 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 155/307] drm/panfrost: Don't keep the clocks prepared while
+Subject: [PATCH 155/315] drm/panfrost: Don't keep the clocks prepared while
  they are disabled
 
 panfrost_clk_init() prepares each clock and then prepares and enables it again through panfrost_clks_enable(), so a clock stays prepared after runtime suspend (GPU_PM_RT) or system suspend (GPU_PM_CLK_DIS) has disabled it.

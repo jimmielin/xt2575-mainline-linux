@@ -1,7 +1,7 @@
 From aa64f99a03252d4f4e702d046cf9588b03b82ab6 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 284/307] arm64: dts: mediatek: mt6835-lenovo-sycamore: add the
+Subject: [PATCH 284/315] arm64: dts: mediatek: mt6835-lenovo-sycamore: add the
  Type-C port controller
 
 The USB-C port has a WillSemi WUSB3812 port controller on i2c7 at 0x20,

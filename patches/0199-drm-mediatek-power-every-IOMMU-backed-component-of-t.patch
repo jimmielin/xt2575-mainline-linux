@@ -1,7 +1,7 @@
 From af5ceb7555af68e1fbbd5a6c9c5d4f4eaff9c50f Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 199/307] drm/mediatek: power every IOMMU-backed component of
+Subject: [PATCH 199/315] drm/mediatek: power every IOMMU-backed component of
  the path
 
 Only the first component of a path was runtime-resumed. The IOMMU links

@@ -1,7 +1,7 @@
 From 63d963e08606d79f4bae3c53fcc97681b3f8f79a Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 207/307] arm64: dts: mediatek: sycamore: add the vibrator
+Subject: [PATCH 207/315] arm64: dts: mediatek: sycamore: add the vibrator
 
 The vibration motor is switched by GPIO170; the vendor firmware also
 turns the MT6377 VIBR LDO on, at 2.8 V, while it vibrates. Describe it

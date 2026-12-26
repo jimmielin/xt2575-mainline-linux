@@ -1,7 +1,7 @@
 From e133b1ca6cb0f06500b2764e03ba3947278403c9 Mon Sep 17 00:00:00 2001
 From: Matt Cabrices <961821+Mattcabrices@users.noreply.github.com>
 Date: Fri, 25 Dec 2026 12:40:10 -0500
-Subject: [PATCH 11/11] gen4m: no wireless events for an unregistered interface
+Subject: [PATCH 11/12] gen4m: no wireless events for an unregistered interface
 
 The driver sends wireless extension events while the interface is still
 being set up. Its index is 0 at that point, and systemd-resolved aborts

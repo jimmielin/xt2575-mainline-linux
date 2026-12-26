@@ -1,7 +1,7 @@
 From 0962002e6f86f6089817f4fe9662a523a03020d9 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 218/307] soc: mediatek: mutex: let the start-of-frame
+Subject: [PATCH 218/315] soc: mediatek: mutex: let the start-of-frame
  interface be a mutex module
 
 On MT6835 the DSI's registers are double-buffered and take effect with

@@ -1,7 +1,7 @@
 From 04b64a8847370d3964ec4ad175548b193ffa20b5 Mon Sep 17 00:00:00 2001
 From: AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>
 Date: Sun, 13 Dec 2026 00:13:11 -0500
-Subject: [PATCH 034/307] drm/mediatek: mtk_dsi: Move max link rate parameter
+Subject: [PATCH 034/315] drm/mediatek: mtk_dsi: Move max link rate parameter
  to platform data
 
 Newer MediaTek DSI IPs, found in newer SoCs like MT8189 and others

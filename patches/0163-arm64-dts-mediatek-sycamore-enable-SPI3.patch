@@ -1,7 +1,7 @@
 From 1c6cfb6eda38f082c69d10ebaad92022640545b6 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 163/307] arm64: dts: mediatek: sycamore: enable SPI3
+Subject: [PATCH 163/315] arm64: dts: mediatek: sycamore: enable SPI3
 
 SPI3 carries the touch side of the Himax HX83102J touch and display
 driver chip.

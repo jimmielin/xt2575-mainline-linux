@@ -1,7 +1,7 @@
 From 8ce00a861d32cff2e3b9b4dccd52682da82f6c57 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 053/307] arm64: dts: mediatek: mt6835: mark the USB controller
+Subject: [PATCH 053/315] arm64: dts: mediatek: mt6835: mark the USB controller
  as having no VBUS input
 
 ---

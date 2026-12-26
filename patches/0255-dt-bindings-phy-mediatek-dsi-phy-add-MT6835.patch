@@ -1,7 +1,7 @@
 From dd7c6476aa5dedd0e65a5ecbe5a3d8955279eb31 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 255/307] dt-bindings: phy: mediatek,dsi-phy: add MT6835
+Subject: [PATCH 255/315] dt-bindings: phy: mediatek,dsi-phy: add MT6835
 
 The MT6835 MIPI D-PHY is compatible with the MT8183 one.
 ---

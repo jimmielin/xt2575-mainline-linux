@@ -1,7 +1,7 @@
 From 7bfd239436a8d436b858fc951b8da011738ce697 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 050/307] arm64: configs: xt2575: USB serial gadget, T-PHY and
+Subject: [PATCH 050/315] arm64: configs: xt2575: USB serial gadget, T-PHY and
  MTU3 as modules
 
 The gadget stack (g_serial, CDC ACM) is built in; the T-PHY and MTU3

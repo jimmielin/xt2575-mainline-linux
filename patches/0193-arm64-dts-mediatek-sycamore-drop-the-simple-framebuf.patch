@@ -1,7 +1,7 @@
 From 61157be5a3b3ec7c9d5277eeaf01db67649f526e Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 193/307] arm64: dts: mediatek: sycamore: drop the simple
+Subject: [PATCH 193/315] arm64: dts: mediatek: sycamore: drop the simple
  framebuffer
 
 mediatek-drm now drives the panel and probes long before

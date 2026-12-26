@@ -1,7 +1,7 @@
 From c1cde3662aaa1da25cf7bb873e3c6061d1045a24 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 103/307] dt-bindings: regulator: add MediaTek MT6377
+Subject: [PATCH 103/315] dt-bindings: regulator: add MediaTek MT6377
  regulators
 
 Describe the bucks and LDOs of the MT6377 PMIC as children of a

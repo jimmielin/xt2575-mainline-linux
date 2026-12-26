@@ -1,7 +1,7 @@
 From 27773cf2d788720a8817d2e30b6f4196abaf5761 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 234/307] ASoC: codecs: add the MediaTek MT6377 codec
+Subject: [PATCH 234/315] ASoC: codecs: add the MediaTek MT6377 codec
 
 The MT6377 codec is the MT6359 analog design behind 8-bit registers: each
 16-bit MT6359 register is split over two bytes at the same base. The

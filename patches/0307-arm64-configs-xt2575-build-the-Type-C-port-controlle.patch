@@ -1,0 +1,46 @@
+From 2db5c98f26974f3642fadcd4206426988001aa2e Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Fri, 25 Dec 2026 20:21:05 -0500
+Subject: [PATCH 307/315] arm64: configs: xt2575: build the Type-C port
+ controller driver in
+
+The charger now waits for the Type-C port to probe, and takes its input
+current limit from it. Build the TCPCI core and the WUSB3812 glue in,
+so that both are there from boot.
+---
+ arch/arm64/configs/xt2575_bringup.config | 12 +++++++-----
+ 1 file changed, 7 insertions(+), 5 deletions(-)
+
+diff --git a/arch/arm64/configs/xt2575_bringup.config b/arch/arm64/configs/xt2575_bringup.config
+index 127424a53481..a74cae925acc 100644
+--- a/arch/arm64/configs/xt2575_bringup.config
++++ b/arch/arm64/configs/xt2575_bringup.config
+@@ -187,9 +187,11 @@ CONFIG_USB_G_MULTI=y
+ # CONFIG_USB_G_MULTI_RNDIS is not set
+ CONFIG_USB_G_MULTI_CDC=y
+ 
+-# USB host (On-The-Go) on the same port: the controller runs dual-role and
+-# the Type-C port controller switches its role and VBUS. The host stack is
+-# built in; the controller driver stays a module (see above).
++# USB host (On-The-Go) on the same port: the controller runs dual-role. The
++# host stack is built in; the controller driver stays a module (see above).
++# The Type-C port controller's driver is built in: the charger takes its
++# input current limit from what the port's partner advertises, and waits for
++# the port to probe.
+ CONFIG_EXTCON=y
+ CONFIG_USB=y
+ CONFIG_USB_XHCI_HCD=y
+@@ -198,8 +200,8 @@ CONFIG_USB_MTU3_DUAL_ROLE=y
+ CONFIG_USB_ROLE_SWITCH=y
+ CONFIG_TYPEC=y
+ CONFIG_TYPEC_TCPM=y
+-CONFIG_TYPEC_TCPCI=m
+-CONFIG_TYPEC_TCPCI_WUSB3812=m
++CONFIG_TYPEC_TCPCI=y
++CONFIG_TYPEC_TCPCI_WUSB3812=y
+ CONFIG_USB_STORAGE=y
+ CONFIG_HID_SUPPORT=y
+ CONFIG_HID=y
+-- 
+2.56.1
+

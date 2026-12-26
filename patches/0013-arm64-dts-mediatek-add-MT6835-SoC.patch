@@ -1,7 +1,7 @@
 From c650db8209c472a0fa1da37550da425fe40c25ef Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Thu, 17 Dec 2026 00:35:11 -0500
-Subject: [PATCH 013/307] arm64: dts: mediatek: add MT6835 SoC
+Subject: [PATCH 013/315] arm64: dts: mediatek: add MT6835 SoC
 
 Add the initial devicetree for the MediaTek MT6835 (Dimensity 6300, also
 sold as MT8755), an octa-core SoC with six Cortex-A55 and two Cortex-A76

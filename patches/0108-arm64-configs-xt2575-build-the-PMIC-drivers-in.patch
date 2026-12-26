@@ -1,7 +1,7 @@
 From 67a83e3ce0c0875bb43229539591dc4d248a32a3 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 108/307] arm64: configs: xt2575: build the PMIC drivers in
+Subject: [PATCH 108/315] arm64: configs: xt2575: build the PMIC drivers in
 
 UFS VCC now comes from the MT6377, so SPMI, the PMIC core and its regulators must be available before the UFS host driver probes. The fixed regulator is no longer used.
 ---

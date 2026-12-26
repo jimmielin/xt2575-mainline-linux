@@ -1,7 +1,7 @@
 From e6a5c8dcd2f3be0b929ce806c8d74547be236a34 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 141/307] arm64: configs: xt2575: show LK's framebuffer through
+Subject: [PATCH 141/315] arm64: configs: xt2575: show LK's framebuffer through
  simpledrm
 
 simpledrm binds the same simple-framebuffer node as simplefb and gives userspace a KMS device; fbcon moves to its fbdev emulation.

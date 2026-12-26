@@ -1,7 +1,7 @@
 From 34a85836da5fd611baad297c905182721d1d96d7 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 089/307] arm64: configs: xt2575: enable cpufreq (MediaTek
+Subject: [PATCH 089/315] arm64: configs: xt2575: enable cpufreq (MediaTek
  CPUFreq HW, schedutil)
 
 ---

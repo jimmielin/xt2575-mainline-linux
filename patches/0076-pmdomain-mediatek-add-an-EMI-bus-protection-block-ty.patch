@@ -1,7 +1,7 @@
 From 3f9ae3b31cae582547d8cace6eb5fdfdb3b1d901 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 076/307] pmdomain: mediatek: add an EMI bus protection block
+Subject: [PATCH 076/315] pmdomain: mediatek: add an EMI bus protection block
  type
 
 MT6835 sets bus protection for its multimedia infrastructure domain in a

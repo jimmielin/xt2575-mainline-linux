@@ -1,7 +1,7 @@
 From 445a63db5b7be744e591d7e99d4ea7544cd78c0b Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 182/307] drm/mediatek: dsc: add the MT6835 DSC 1.1 encoder
+Subject: [PATCH 182/315] drm/mediatek: dsc: add the MT6835 DSC 1.1 encoder
 
 MT6835's encoder wrapper counts the picture width in 3-pixel groups, pads the picture height to whole slices, uses a one-line initial delay for video-mode panels and has no checksum, output-buffer or shadow programming. With these, every register matches what MediaTek's driver and bootloader program for the same panel.
 ---

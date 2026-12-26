@@ -1,7 +1,7 @@
 From 80d928420bf6fbf514ec9e73c0902d1262534a1e Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 194/307] dt-bindings: clock: mediatek,mt6835-clock: add
+Subject: [PATCH 194/315] dt-bindings: clock: mediatek,mt6835-clock: add
  mminfra_config
 
 mminfra_config holds the clock gates of the multimedia infrastructure:

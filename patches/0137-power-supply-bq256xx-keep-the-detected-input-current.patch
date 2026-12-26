@@ -1,7 +1,7 @@
 From ed6a6a4229f563c100c011d9b6570326280cbd76 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 137/307] power: supply: bq256xx: keep the detected input
+Subject: [PATCH 137/315] power: supply: bq256xx: keep the detected input
  current limit
 
 On every plug-in the charger detects the input source, from D+/D- (BC1.2

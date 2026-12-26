@@ -1,7 +1,7 @@
 From e608f530938f29885ff2021d2c8ad14b72441613 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 209/307] arm64: dts: mediatek: sycamore: add the accelerometer
+Subject: [PATCH 209/315] arm64: dts: mediatek: sycamore: add the accelerometer
 
 A BMA5 accelerometer sits at 0x18 on i2c9, with the mount matrix that
 makes the desktop follow the tablet in all four orientations.

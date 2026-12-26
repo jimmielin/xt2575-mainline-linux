@@ -1,0 +1,72 @@
+From b249223335863bce5c37be206be9b026bf5cdc97 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Fri, 25 Dec 2026 20:21:04 -0500
+Subject: [PATCH 301/315] usb: typec: tcpci_wusb3812: look the VBUS supply up
+ when first sourcing
+
+The VBUS supply is usually a charger's boost converter. That charger can
+in turn name the port as its power supply, to learn what current the
+port's partner offers, and then does not probe before the port has
+registered its power supply. With the VBUS supply looked up at probe,
+each device waits for the other.
+
+Only a source needs the supply, so look it up when the port first
+sources VBUS.
+---
+ drivers/usb/typec/tcpm/tcpci_wusb3812.c | 23 ++++++++++++++++++-----
+ 1 file changed, 18 insertions(+), 5 deletions(-)
+
+diff --git a/drivers/usb/typec/tcpm/tcpci_wusb3812.c b/drivers/usb/typec/tcpm/tcpci_wusb3812.c
+index 5544f963ae34..92b4f3e0b551 100644
+--- a/drivers/usb/typec/tcpm/tcpci_wusb3812.c
++++ b/drivers/usb/typec/tcpm/tcpci_wusb3812.c
+@@ -97,9 +97,25 @@ static int wusb3812_set_vbus(struct tcpci *tcpci, struct tcpci_data *tdata,
+ 			     bool source, bool sink)
+ {
+ 	struct wusb3812_chip *chip = tdata_to_wusb3812(tdata);
++	struct regulator *vbus;
+ 	int ret;
+ 
+ 	if (source != chip->vbus_on) {
++		/*
++		 * The supply is looked up when the port first sources VBUS,
++		 * not at probe. It is usually a charger's boost converter,
++		 * and that charger may in turn wait for this port's power
++		 * supply, to learn what current the port's partner offers:
++		 * each would wait for the other to probe.
++		 */
++		if (!chip->vbus) {
++			vbus = regulator_get(chip->dev, "vbus");
++			if (IS_ERR(vbus))
++				return PTR_ERR(vbus);
++
++			chip->vbus = vbus;
++		}
++
+ 		ret = source ? regulator_enable(chip->vbus) :
+ 			       regulator_disable(chip->vbus);
+ 		if (ret)
+@@ -158,6 +174,8 @@ static void wusb3812_unregister_tcpci_port(void *data)
+ 
+ 	if (chip->vbus_on)
+ 		regulator_disable(chip->vbus);
++
++	regulator_put(chip->vbus);
+ }
+ 
+ static int wusb3812_probe(struct i2c_client *client)
+@@ -198,11 +216,6 @@ static int wusb3812_probe(struct i2c_client *client)
+ 	if (ret)
+ 		return ret;
+ 
+-	chip->vbus = devm_regulator_get(dev, "vbus");
+-	if (IS_ERR(chip->vbus))
+-		return dev_err_probe(dev, PTR_ERR(chip->vbus),
+-				     "Failed to get the VBUS supply\n");
+-
+ 	/* CC_STATUS reads open with only one CC pin terminated */
+ 	chip->data.keep_both_cc_terminated = 1;
+ 	chip->data.init = wusb3812_init;
+-- 
+2.56.1
+

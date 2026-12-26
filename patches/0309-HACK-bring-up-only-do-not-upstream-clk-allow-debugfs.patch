@@ -1,7 +1,7 @@
-From bb4364a5fe51285e23574e205f4a14df368dec04 Mon Sep 17 00:00:00 2001
+From 2a4a6667ef40589893f56ea7450783514ae09a1b Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 301/307] HACK (bring-up only, do not upstream): clk: allow
+Subject: [PATCH 309/315] HACK (bring-up only, do not upstream): clk: allow
  debugfs writes
 
 Lets the bring-up shell set rates and parents and prepare/enable clocks

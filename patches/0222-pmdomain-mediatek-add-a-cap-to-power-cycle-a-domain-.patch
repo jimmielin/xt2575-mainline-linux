@@ -1,7 +1,7 @@
 From 41fbe45372bd7d51c4b49b8d711540b588f8afee Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 222/307] pmdomain: mediatek: add a cap to power-cycle a domain
+Subject: [PATCH 222/315] pmdomain: mediatek: add a cap to power-cycle a domain
  at probe
 
 Some domains hold hardware state that the bootloader set up and that

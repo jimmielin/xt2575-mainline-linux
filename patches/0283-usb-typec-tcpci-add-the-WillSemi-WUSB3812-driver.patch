@@ -1,7 +1,7 @@
 From bd7800f142517d07c3ca99fd413b8fdcb19a9eeb Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 283/307] usb: typec: tcpci: add the WillSemi WUSB3812 driver
+Subject: [PATCH 283/315] usb: typec: tcpci: add the WillSemi WUSB3812 driver
 
 The WUSB3812 implements the TCPCI registers (it reports interface
 revision 2.0) with vendor-defined registers from 0x80. The glue:

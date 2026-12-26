@@ -1,7 +1,7 @@
 From c35ce2b4feb39d8f6ebf0124d1bfec121f4c0182 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 123/307] arm64: dts: mediatek: sycamore: let UFS switch VEMC
+Subject: [PATCH 123/315] arm64: dts: mediatek: sycamore: let UFS switch VEMC
 
 Drop regulator-always-on from VEMC now that the MT6377 driver can switch
 it: the UFS driver turns VCC off while the UFS device sleeps. The

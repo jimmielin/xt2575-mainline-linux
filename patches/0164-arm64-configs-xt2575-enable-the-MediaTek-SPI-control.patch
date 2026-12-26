@@ -1,7 +1,7 @@
 From ea69dcf79dcb5fce757ea8bedae484d449be2ec1 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 164/307] arm64: configs: xt2575: enable the MediaTek SPI
+Subject: [PATCH 164/315] arm64: configs: xt2575: enable the MediaTek SPI
  controller
 
 ---

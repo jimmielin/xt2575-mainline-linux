@@ -1,0 +1,33 @@
+From 3ecd96fd5a99c73b540319db4cf888b5e49a1ec5 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Fri, 25 Dec 2026 20:21:04 -0500
+Subject: [PATCH 302/315] dt-bindings: power: supply: bq256xx: allow
+ power-supplies
+
+A charger behind a USB Type-C port can take its input current limit
+from the port, which knows what current the partner advertises. Allow
+the common power-supplies property for that.
+---
+ Documentation/devicetree/bindings/power/supply/bq256xx.yaml | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/Documentation/devicetree/bindings/power/supply/bq256xx.yaml b/Documentation/devicetree/bindings/power/supply/bq256xx.yaml
+index 7ba762ce8717..8aaa09e81271 100644
+--- a/Documentation/devicetree/bindings/power/supply/bq256xx.yaml
++++ b/Documentation/devicetree/bindings/power/supply/bq256xx.yaml
+@@ -65,6 +65,12 @@ properties:
+ 
+   monitored-battery: true
+ 
++  power-supplies:
++    description: |
++      A supply that knows how much current the input source offers, such as
++      a USB Type-C port. While it states a limit, the input current limit
++      follows it instead of the charger's input source detection.
++
+   interrupts:
+     maxItems: 1
+     description: |
+-- 
+2.56.1
+

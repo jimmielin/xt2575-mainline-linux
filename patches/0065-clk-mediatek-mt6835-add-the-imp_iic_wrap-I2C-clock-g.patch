@@ -1,7 +1,7 @@
 From 3d17c4f423ca08629a3d5af86c37079cb10516cc Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 065/307] clk: mediatek: mt6835: add the imp_iic_wrap (I2C)
+Subject: [PATCH 065/315] clk: mediatek: mt6835: add the imp_iic_wrap (I2C)
  clock gates
 
 Generated from MediaTek's vendor tables like the other MT6835 clocks. The

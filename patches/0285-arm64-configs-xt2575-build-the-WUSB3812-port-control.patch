@@ -1,7 +1,7 @@
 From 5b752ce09b665ff0c592621b9ed13f99cc10e4a1 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 285/307] arm64: configs: xt2575: build the WUSB3812 port
+Subject: [PATCH 285/315] arm64: configs: xt2575: build the WUSB3812 port
  controller driver
 
 Build the TCPCI core and the WUSB3812 glue as modules for now, so the

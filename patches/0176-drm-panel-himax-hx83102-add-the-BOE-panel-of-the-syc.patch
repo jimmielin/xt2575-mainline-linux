@@ -1,7 +1,7 @@
 From 9a28f4aa4191ed3f686f495a026162d2cd64d196 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 176/307] drm/panel: himax-hx83102: add the BOE panel of the
+Subject: [PATCH 176/315] drm/panel: himax-hx83102: add the BOE panel of the
  sycamore tablet
 
 A 1600x2560 90 Hz video-mode panel that takes a DSC 1.1 stream (8 bpc, 8 bpp, two 800x20 slices). The init sequence and its generic/DCS packet types are those of the stock kernel's panel module and the bootloader, which agree byte for byte. The panel's own decoder uses max_qp 13 for the last rate-control range, so the encoder configuration overrides the VESA table's 15. Panel descriptions gain an optional DSC setup hook, and the driver selects the DSC helpers.

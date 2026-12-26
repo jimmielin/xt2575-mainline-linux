@@ -1,7 +1,7 @@
 From f665880e3a47440a276d2fec43c586df64e3d7d6 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 241/307] ASoC: mediatek: mt6835: report the headset jack
+Subject: [PATCH 241/315] ASoC: mediatek: mt6835: report the headset jack
 
 Create a headset jack with the Headphones and Headset Mic pins and three
 buttons, and hand it to the MT6377 codec for its accessory detection.

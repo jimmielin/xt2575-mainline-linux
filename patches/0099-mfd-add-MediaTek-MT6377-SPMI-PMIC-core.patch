@@ -1,7 +1,7 @@
 From 4daab845469e28f6123dea29f8e721506c5b9d34 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 099/307] mfd: add MediaTek MT6377 SPMI PMIC core
+Subject: [PATCH 099/315] mfd: add MediaTek MT6377 SPMI PMIC core
 
 The MT6377 is the main PMIC of MT6835 based devices. Its registers are
 eight bits wide at 16-bit addresses on SPMI. Add a core driver that sets

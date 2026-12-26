@@ -1,7 +1,7 @@
 From 1ee47189fc4d109d5834ae1c0c2b267c0e6588db Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 107/307] arm64: dts: mediatek: sycamore: supply UFS VCC from
+Subject: [PATCH 107/315] arm64: dts: mediatek: sycamore: supply UFS VCC from
  the MT6377 VEMC
 
 Replace the fixed stand-in with the PMIC's VEMC LDO at 3.0 V, as the bootloader leaves it. It stays always-on: the regulator driver cannot switch outputs yet, and the root filesystem lives on UFS.

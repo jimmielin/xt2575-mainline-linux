@@ -1,7 +1,7 @@
-From a49f505dad0e28774178048085250395252f1342 Mon Sep 17 00:00:00 2001
+From fd80e539763352bc0848f851821db7a19da29626 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Fri, 25 Dec 2026 19:27:59 -0500
-Subject: [PATCH 300/307] ==== xt2575: hacks ====
+Subject: [PATCH 308/315] ==== xt2575: hacks ====
 
 Section marker (empty commit). Bring-up-only debugging aids, never to be
 upstreamed. Keep them last.

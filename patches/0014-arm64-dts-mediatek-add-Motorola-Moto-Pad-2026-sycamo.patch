@@ -1,7 +1,7 @@
 From d7780d660b00c025c1040277d6adc51f42652a0b Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Thu, 17 Dec 2026 00:35:25 -0500
-Subject: [PATCH 014/307] arm64: dts: mediatek: add Motorola Moto Pad 2026
+Subject: [PATCH 014/315] arm64: dts: mediatek: add Motorola Moto Pad 2026
  (sycamore)
 
 Add the initial board devicetree for the Motorola Moto Pad 2026

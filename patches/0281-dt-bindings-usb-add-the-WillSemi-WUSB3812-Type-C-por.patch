@@ -1,7 +1,7 @@
 From 8e4cd35ce7b515373078a74cb88a5ad73350b975 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 281/307] dt-bindings: usb: add the WillSemi WUSB3812 Type-C
+Subject: [PATCH 281/315] dt-bindings: usb: add the WillSemi WUSB3812 Type-C
  port controller
 
 The WUSB3812 is a USB Type-C port controller with USB Power Delivery,

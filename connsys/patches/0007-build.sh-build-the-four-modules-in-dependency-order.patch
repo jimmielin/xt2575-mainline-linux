@@ -1,7 +1,7 @@
 From b26f5e3c1022a1fb3fdb09da54710795f395a25c Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Sun, 13 Dec 2026 00:22:03 -0500
-Subject: [PATCH 07/11] build.sh: build the four modules in dependency order
+Subject: [PATCH 07/12] build.sh: build the four modules in dependency order
 
 wmt_drv links against btif_drv's exports and wmt_chrdev_wifi against
 wmt_drv's, so each build needs the previous Module.symvers.

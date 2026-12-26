@@ -1,7 +1,7 @@
 From f3ffc50fa6d1c17877206242b4c8a03181ebdb79 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Thu, 17 Dec 2026 00:34:59 -0500
-Subject: [PATCH 009/307] dt-bindings: arm: mediatek: add Motorola Moto Pad
+Subject: [PATCH 009/315] dt-bindings: arm: mediatek: add Motorola Moto Pad
  2026 (sycamore)
 
 Add devicetree binding for the Motorola Moto Pad 2026 (XT2575),

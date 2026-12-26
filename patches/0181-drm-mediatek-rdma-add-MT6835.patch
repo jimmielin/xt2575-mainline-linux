@@ -1,7 +1,7 @@
 From 423692b45c942a30dac1c8015b6ce1d8f3ad3920 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 181/307] drm/mediatek: rdma: add MT6835
+Subject: [PATCH 181/315] drm/mediatek: rdma: add MT6835
 
 MT6835 (E3 parts) has a 48 KiB RDMA FIFO.
 ---

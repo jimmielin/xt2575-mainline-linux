@@ -1,7 +1,7 @@
-From 21de1771e0fa30938a6fd15b984a5353a7734237 Mon Sep 17 00:00:00 2001
+From 1ae0bc7e5517b59e0e35f7f279eff6ef14991ab9 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 304/307] HACK (bring-up only, do not upstream): reboot:
+Subject: [PATCH 312/315] HACK (bring-up only, do not upstream): reboot:
  xt_nopoweroff= logs and ignores early power-off requests
 
 A diagnostic for a board that powers itself off early in boot: every

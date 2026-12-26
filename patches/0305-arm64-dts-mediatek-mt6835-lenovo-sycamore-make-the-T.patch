@@ -1,0 +1,44 @@
+From 52a04caf06cadf2734f2ceb3a59b8b2e8127b38e Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Fri, 25 Dec 2026 20:21:05 -0500
+Subject: [PATCH 305/315] arm64: dts: mediatek: mt6835-lenovo-sycamore: make
+ the Type-C port a sink and a USB device
+
+Described as dual-role, the port would switch to host when a USB device
+is attached and back when it leaves. Leaving does not work yet: the USB
+controller switches its port to device mode while the host side is
+still removing the device, and the xHCI dies until it is bound again.
+
+Describe the port as a sink and a USB device until that is fixed, so
+that the port controller's driver can be bound all the time. Host mode
+is still available by hand (boost converter and role switch).
+---
+ .../boot/dts/mediatek/mt6835-lenovo-sycamore.dts     | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+index 612a7addec71..6116a8e2dd0e 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6835-lenovo-sycamore.dts
+@@ -402,9 +402,15 @@ typec@20 {
+ 		connector {
+ 			compatible = "usb-c-connector";
+ 			label = "USB-C";
+-			data-role = "dual";
+-			power-role = "dual";
+-			try-power-role = "sink";
++			/*
++			 * The port can also source VBUS and be a USB host.
++			 * Those roles stay off until host mode survives a
++			 * detach: the USB controller switches its port back to
++			 * device mode while the host side is still removing
++			 * the device that left, and the xHCI dies.
++			 */
++			data-role = "device";
++			power-role = "sink";
+ 			/*
+ 			 * USB Power Delivery messages are neither received nor
+ 			 * acknowledged yet. The OTG boost converter offers the
+-- 
+2.56.1
+

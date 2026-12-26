@@ -1,7 +1,7 @@
 From f3f4bf5cd0fa7e992b4a9083404c27e5f77f376c Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Mon, 7 Dec 2026 15:19:33 -0500
-Subject: [PATCH 022/307] power: supply: bq256xx: take the model name from the
+Subject: [PATCH 022/315] power: supply: bq256xx: take the model name from the
  I2C client
 
 The probe copies the model name from the I2C device ID table entry

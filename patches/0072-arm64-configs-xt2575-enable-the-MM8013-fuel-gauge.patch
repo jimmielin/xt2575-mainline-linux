@@ -1,7 +1,7 @@
 From 8e360e9822cfa76f1ce9b4126740e44259b71ecb Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 072/307] arm64: configs: xt2575: enable the MM8013 fuel gauge
+Subject: [PATCH 072/315] arm64: configs: xt2575: enable the MM8013 fuel gauge
 
 ---
  arch/arm64/configs/xt2575_bringup.config | 4 ++++

@@ -1,7 +1,7 @@
 From 13dccba4f346feb8a61290c70443cc048555bbd5 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 148/307] arm64: configs: xt2575: build the MT6315/MT6319
+Subject: [PATCH 148/315] arm64: configs: xt2575: build the MT6315/MT6319
  regulator driver
 
 ---

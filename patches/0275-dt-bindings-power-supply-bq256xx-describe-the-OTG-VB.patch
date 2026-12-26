@@ -1,7 +1,7 @@
 From 2a5230e41fdf152f1e5b87d081c75c622471da07 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 275/307] dt-bindings: power: supply: bq256xx: describe the OTG
+Subject: [PATCH 275/315] dt-bindings: power: supply: bq256xx: describe the OTG
  VBUS regulator
 
 The bq256xx chargers and the SouthChip SC89601D can run their converter

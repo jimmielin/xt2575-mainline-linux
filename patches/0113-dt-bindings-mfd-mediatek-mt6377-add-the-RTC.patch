@@ -1,7 +1,7 @@
 From 04e48544166935efbd0a09dfd5f6981e56a3ddc1 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 113/307] dt-bindings: mfd: mediatek,mt6377: add the RTC
+Subject: [PATCH 113/315] dt-bindings: mfd: mediatek,mt6377: add the RTC
 
 The MT6377 has the battery-backed real-time clock of MT6835 devices; describe it as an "rtc" child of the PMIC.
 ---

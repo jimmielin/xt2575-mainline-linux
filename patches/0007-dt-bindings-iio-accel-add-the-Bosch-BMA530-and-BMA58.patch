@@ -1,7 +1,7 @@
 From 113912c3be165a8e02b2b656ed7035d5acf4250e Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Tue, 8 Dec 2026 16:49:25 -0500
-Subject: [PATCH 007/307] dt-bindings: iio: accel: add the Bosch BMA530 and
+Subject: [PATCH 007/315] dt-bindings: iio: accel: add the Bosch BMA530 and
  BMA580
 
 The BMA5 family with BMA530/BMA580 are 16-bit triaxial accelerometers

@@ -1,7 +1,7 @@
 From 4169a8117546be8798697fac507edc86d7a07b34 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 220/307] drm/mediatek: dsc: reset the encoder before starting
+Subject: [PATCH 220/315] drm/mediatek: dsc: reset the encoder before starting
  it
 
 Stopping the encoder does not reset its internal state, and while the

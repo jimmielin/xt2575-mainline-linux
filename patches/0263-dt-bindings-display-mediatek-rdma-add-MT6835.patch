@@ -1,7 +1,7 @@
 From 4a3800d19a2d6ff951c792002f0a99417a128fba Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 263/307] dt-bindings: display: mediatek: rdma: add MT6835
+Subject: [PATCH 263/315] dt-bindings: display: mediatek: rdma: add MT6835
 
 The MT6835 RDMA has a 48 KiB FIFO, which the driver has to know,
 so it gets a compatible of its own.

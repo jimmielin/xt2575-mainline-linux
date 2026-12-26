@@ -1,7 +1,7 @@
 From 45094b38f1cd67c6e445001282c198eff1c8ff4e Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 191/307] drm/mediatek: set up DSC before starting the display
+Subject: [PATCH 191/315] drm/mediatek: set up DSC before starting the display
  path
 
 mtk_crtc_ddp_hw_init() configured and started every component, the DSC included, and only then programmed the DSC from the DSI device's configuration. A DSC started before its first setup runs in bypass, and on later enables it starts with the control register that mtk_dsc_stop() cleared; either way the panel sees a malformed stream for a moment. The BOE/HX83102J panel of the Lenovo sycamore tablet does not recover from that until it is initialised again: it showed garbage after most enables. Set up the DSC first.

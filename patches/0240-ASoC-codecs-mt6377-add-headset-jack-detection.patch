@@ -1,7 +1,7 @@
 From 2cf5352238c359fd376139526da9c161f897fbf0 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 240/307] ASoC: codecs: mt6377: add headset jack detection
+Subject: [PATCH 240/315] ASoC: codecs: mt6377: add headset jack detection
 
 The MT6377 accessory detection (ACCDET) block detects a plug in the
 3.5 mm jack on its detect pin (EINT0), tells 3-pole headphones from

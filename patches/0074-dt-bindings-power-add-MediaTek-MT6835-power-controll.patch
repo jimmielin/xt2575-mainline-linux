@@ -1,7 +1,7 @@
 From d52fe34db151da3da937f644110b16f349b36ea7 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 074/307] dt-bindings: power: add MediaTek MT6835 power
+Subject: [PATCH 074/315] dt-bindings: power: add MediaTek MT6835 power
  controller
 
 Add the MT6835 SCPSYS compatible and its power controller, with the

@@ -1,7 +1,7 @@
 From e302f07bd53781876341c6c0fd20ea1b6a2aa9ca Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 200/307] arm64: dts: mediatek: mt6835: add the multimedia
+Subject: [PATCH 200/315] arm64: dts: mediatek: mt6835: add the multimedia
  IOMMU and the display SMI
 
 Describe mminfra_config, the SMI common, the multimedia IOMMU and the

@@ -1,7 +1,7 @@
 From dac7d6d2b0df8e68e75d7039bd3b56154e6165e7 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 095/307] arm64: configs: xt2575: composite USB gadget, ext4
+Subject: [PATCH 095/315] arm64: configs: xt2575: composite USB gadget, ext4
  and systemd userspace
 
 Replace the serial-only gadget with the multifunction gadget (CDC ACM

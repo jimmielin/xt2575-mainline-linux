@@ -1,7 +1,7 @@
 From 2f4d8c6e2b284482f80d04d432a85da5bb8f5904 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 267/307] dt-bindings: input: touchscreen: add the Himax
+Subject: [PATCH 267/315] dt-bindings: input: touchscreen: add the Himax
  HX83102J
 
 The touch controller of the HX83102J touch and display driver IC, on

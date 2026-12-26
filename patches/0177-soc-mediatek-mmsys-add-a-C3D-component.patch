@@ -1,7 +1,7 @@
 From e3d85dc0b79bd8e38d3724a2795597a80fa8f1e5 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 177/307] soc: mediatek: mmsys: add a C3D component
+Subject: [PATCH 177/315] soc: mediatek: mmsys: add a C3D component
 
 MT6835's display path runs through a C3D (3D colour lookup) stage.
 ---

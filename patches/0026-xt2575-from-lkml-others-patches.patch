@@ -1,7 +1,7 @@
 From aece322caca4554c083cd1abde28c30cd7a81b40 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Fri, 25 Dec 2026 19:26:13 -0500
-Subject: [PATCH 026/307] ==== xt2575: from lkml (others' patches) ====
+Subject: [PATCH 026/315] ==== xt2575: from lkml (others' patches) ====
 
 Section marker (empty commit). Other people's patches picked from the
 mailing lists that no maintainer has applied yet. Move them to "applied"

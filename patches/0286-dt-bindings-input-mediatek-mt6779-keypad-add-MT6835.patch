@@ -1,7 +1,7 @@
 From 9da5bb946125f981b7fadeafbe36046180b8a69c Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 286/307] dt-bindings: input: mediatek,mt6779-keypad: add
+Subject: [PATCH 286/315] dt-bindings: input: mediatek,mt6779-keypad: add
  MT6835
 
 The keypad controller of the MT6835 is compatible with the MT6779 one.

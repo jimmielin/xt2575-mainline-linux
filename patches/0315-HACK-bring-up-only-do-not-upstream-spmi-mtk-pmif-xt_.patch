@@ -1,7 +1,7 @@
-From 42f8bad04d3e208a652621088b6f6c25a7588664 Mon Sep 17 00:00:00 2001
+From 96ac02f92f0c92c0814860269391f602511ab4c9 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 307/307] HACK (bring-up only, do not upstream): spmi:
+Subject: [PATCH 315/315] HACK (bring-up only, do not upstream): spmi:
  mtk-pmif: xt_rcs_noclear= leaves the requests of dispatched slaves latched
 
 For comparing the RCS handler with and without clearing the latched request of a dispatched slave: writable at runtime in /sys/module/spmi_mtk_pmif/parameters/.

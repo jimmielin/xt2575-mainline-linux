@@ -1,7 +1,7 @@
 From e4f8a5018104b169bd164c97835df744a0b0d813 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 092/307] thermal/drivers/mediatek/lvts: add MT6835 support
+Subject: [PATCH 092/315] thermal/drivers/mediatek/lvts: add MT6835 support
 
 MT6835 calibrates its sensors with a manual RC-count procedure (EDATA =
 count_r * count_rc_now >> 14) that this driver does not implement. Its

@@ -1,7 +1,7 @@
 From 1079375aed252306da6b9b4cd4ac6c6d4bcebce5 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 044/307] arm64: configs: add xt2575 bring-up fragment
+Subject: [PATCH 044/315] arm64: configs: add xt2575 bring-up fragment
 
 Minimal allnoconfig-based configuration: built-in only, panics on
 lockups and hangs, mtk_wdt, pstore/ramoops, simplefb with fbcon.

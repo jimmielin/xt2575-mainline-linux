@@ -1,7 +1,7 @@
 From 2d3dd69ffbea827ee10b9593222f84a2cca56bd0 Mon Sep 17 00:00:00 2001
 From: AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>
 Date: Sun, 13 Dec 2026 00:13:11 -0500
-Subject: [PATCH 036/307] drm/mediatek: mtk_dsi: Add support for SRAM QoS
+Subject: [PATCH 036/315] drm/mediatek: mtk_dsi: Add support for SRAM QoS
  setting
 
 Add support for automatically calculating and setting the Quality

@@ -1,7 +1,7 @@
 From 9a6ae64ea7baa894084782ef909caa5e67bfeaaa Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 245/307] dt-bindings: mfd: mediatek,mt6377: add the RTC alarm
+Subject: [PATCH 245/315] dt-bindings: mfd: mediatek,mt6377: add the RTC alarm
  interrupt
 
 The MT6377 RTC raises its alarm through the PMIC's own interrupt

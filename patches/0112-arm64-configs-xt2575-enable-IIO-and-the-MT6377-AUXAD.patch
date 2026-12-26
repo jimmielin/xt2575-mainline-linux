@@ -1,7 +1,7 @@
 From e826905f99295b307c7cea04fa3e72fa44d44ced Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 112/307] arm64: configs: xt2575: enable IIO and the MT6377
+Subject: [PATCH 112/315] arm64: configs: xt2575: enable IIO and the MT6377
  AUXADC
 
 ---

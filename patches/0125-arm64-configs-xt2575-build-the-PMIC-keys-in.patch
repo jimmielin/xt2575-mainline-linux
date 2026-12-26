@@ -1,7 +1,7 @@
 From d02a64546b95b90abe14e926c0cced653722c92c Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 125/307] arm64: configs: xt2575: build the PMIC keys in
+Subject: [PATCH 125/315] arm64: configs: xt2575: build the PMIC keys in
 
 Loading the keys driver by hand showed the PMIC interrupt path quiet
 (boot 48). Built in, the keys also work after the hand-over to the root

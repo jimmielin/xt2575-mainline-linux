@@ -1,7 +1,7 @@
 From be01b765ed594ef6e33c9734b449af91972bf8e0 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 242/307] arm64: dts: mediatek: sycamore: enable headset jack
+Subject: [PATCH 242/315] arm64: dts: mediatek: sycamore: enable headset jack
  detection
 
 Give the MT6377 codec its accessory detection interrupts and the ACCDET

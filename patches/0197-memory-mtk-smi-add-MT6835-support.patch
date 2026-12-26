@@ -1,7 +1,7 @@
 From e642f1f6ab9288569e29681696d2146d8da0b5d5 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 197/307] memory: mtk-smi: add MT6835 support
+Subject: [PATCH 197/315] memory: mtk-smi: add MT6835 support
 
 The MT6835 SMI is generation 2 with GALS. Both display larbs connect
 straight to the common; larb1 and the sub-commons behind ports 3 and 6

@@ -1,7 +1,7 @@
 From bff6c5992378fd377cf5274305c4810864f9dc70 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 169/307] dt-bindings: arm: mediatek: mmsys: add MT6835
+Subject: [PATCH 169/315] dt-bindings: arm: mediatek: mmsys: add MT6835
 
 MT6835 has one display mmsys (dispsys_config) at 0x14000000.
 ---

@@ -1,7 +1,7 @@
 From 0a434554ac55f52ae487c7ad09b84103f859f531 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 060/307] arm64: dts: mediatek: mt6835: add the pin controller
+Subject: [PATCH 060/315] arm64: dts: mediatek: mt6835: add the pin controller
 
 ---
  arch/arm64/boot/dts/mediatek/mt6835.dtsi | 26 ++++++++++++++++++++++++

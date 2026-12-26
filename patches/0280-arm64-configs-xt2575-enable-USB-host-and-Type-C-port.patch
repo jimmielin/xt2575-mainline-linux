@@ -1,7 +1,7 @@
 From 0cdb9e7ddb0fe221d15f3e3497de47752cebc196 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 280/307] arm64: configs: xt2575: enable USB host and Type-C
+Subject: [PATCH 280/315] arm64: configs: xt2575: enable USB host and Type-C
  port management
 
 Build the MTU3 controller dual-role with the xHCI host, the USB role

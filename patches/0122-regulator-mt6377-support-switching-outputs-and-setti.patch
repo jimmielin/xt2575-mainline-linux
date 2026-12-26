@@ -1,7 +1,7 @@
 From 390f625eed77a9ab73ea1ec79737586e55884a30 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 122/307] regulator: mt6377: support switching outputs and
+Subject: [PATCH 122/315] regulator: mt6377: support switching outputs and
  setting voltages
 
 Add enable/disable and voltage selection to every output, through the

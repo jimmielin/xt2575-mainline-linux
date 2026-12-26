@@ -1,7 +1,7 @@
 From c619cfd7e7b7d6cbade8d8dc8495d364bb0adf81 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 165/307] Input: add a Himax HX83102J SPI touchscreen driver
+Subject: [PATCH 165/315] Input: add a Himax HX83102J SPI touchscreen driver
 
 The HX83102J is a touch and display driver IC whose touch MCU has no
 flash: the host downloads the firmware into the MCU's SRAM after every

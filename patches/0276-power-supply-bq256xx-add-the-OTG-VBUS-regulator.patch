@@ -1,7 +1,7 @@
 From 129db6cce009fe98b5368431b3bb2f0c418ac515 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 276/307] power: supply: bq256xx: add the OTG VBUS regulator
+Subject: [PATCH 276/315] power: supply: bq256xx: add the OTG VBUS regulator
 
 OTG_CONFIG (REG01 bit 5) switches the converter to boost mode, which
 powers VBUS from the battery. The boost converter only starts with

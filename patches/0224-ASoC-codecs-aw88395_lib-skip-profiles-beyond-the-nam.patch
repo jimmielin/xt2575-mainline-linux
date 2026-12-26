@@ -1,7 +1,7 @@
 From 8266d33060b64327f0648d63533155c1eca71a5b Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 224/307] ASoC: codecs: aw88395_lib: skip profiles beyond the
+Subject: [PATCH 224/315] ASoC: codecs: aw88395_lib: skip profiles beyond the
  named set
 
 Awinic's tools can emit ACF files with profiles outside the eleven the

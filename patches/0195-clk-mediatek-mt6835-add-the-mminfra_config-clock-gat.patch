@@ -1,7 +1,7 @@
 From acaa7fec7d8ffd63ec9f47bda124be5e67b11e7f Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 195/307] clk: mediatek: mt6835: add the mminfra_config clock
+Subject: [PATCH 195/315] clk: mediatek: mt6835: add the mminfra_config clock
  gates
 
 The SMI common in front of the multimedia IOMMU takes its clocks from

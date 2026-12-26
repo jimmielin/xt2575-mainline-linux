@@ -1,7 +1,7 @@
 From 2a1314ffed4ef7f147ef0abe32a33ecf1d20d9a7 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 114/307] rtc: mt6397: add MT6377 support (read only)
+Subject: [PATCH 114/315] rtc: mt6397: add MT6377 support (read only)
 
 The MT6377 RTC has the MT6358 register layout at 0x588, but the PMIC is
 on SPMI with 8-bit registers: the driver creates its own regmap, on a

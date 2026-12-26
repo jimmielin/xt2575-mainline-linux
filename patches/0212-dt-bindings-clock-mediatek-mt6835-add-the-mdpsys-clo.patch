@@ -1,7 +1,7 @@
 From d2c6fe0fe729d825c685031ec79386d867c47c28 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 212/307] dt-bindings: clock: mediatek: mt6835: add the mdpsys
+Subject: [PATCH 212/315] dt-bindings: clock: mediatek: mt6835: add the mdpsys
  clock controller
 
 mdpsys provides the clock gates of the multimedia data path. Its SMI

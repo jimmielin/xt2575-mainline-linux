@@ -1,7 +1,7 @@
 From d14b36e8c1b6c77cf590feac3e4f300bc7426cfb Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 104/307] regulator: add MediaTek MT6377 PMIC regulators
+Subject: [PATCH 104/315] regulator: add MediaTek MT6377 PMIC regulators
 
 Add the bucks (VBUCK1-6, VS1, VS2, VPA), SRAM LDOs and LDOs of the
 MT6377 PMIC. For now the driver only reads back their voltage selection

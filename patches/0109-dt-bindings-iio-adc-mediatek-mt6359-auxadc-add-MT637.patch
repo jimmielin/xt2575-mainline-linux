@@ -1,7 +1,7 @@
 From d921e044929b2ad3fdc3ddd81177519894e88f35 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 109/307] dt-bindings: iio: adc: mediatek,mt6359-auxadc: add
+Subject: [PATCH 109/315] dt-bindings: iio: adc: mediatek,mt6359-auxadc: add
  MT6377
 
 Add the MT6377 AUXADC, a child of the MT6377 PMIC, with its channel

@@ -1,7 +1,7 @@
 From c478130fa6580a2512a01f2df6447839b897cd27 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 142/307] dt-bindings: pwm: mediatek,pwm-disp: add MT6835
+Subject: [PATCH 142/315] dt-bindings: pwm: mediatek,pwm-disp: add MT6835
 
 The MT6835 display PWM has its control registers at 0x18/0x1c like MT8183, but double-buffers them behind a commit register at 0xc, which MT8183 lacks. It is not compatible with either, so it gets its own compatible.
 ---

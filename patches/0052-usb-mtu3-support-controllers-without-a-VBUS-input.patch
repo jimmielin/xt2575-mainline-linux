@@ -1,7 +1,7 @@
 From be1ace89f53015e9accc92b2fb63c58e424549dd Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 052/307] usb: mtu3: support controllers without a VBUS input
+Subject: [PATCH 052/315] usb: mtu3: support controllers without a VBUS input
 
 With "mediatek,force-vbus", force VBUS on in U3D_MISC_CTRL while the
 device side runs and take USB2 port 0 out of OTG selection, which would

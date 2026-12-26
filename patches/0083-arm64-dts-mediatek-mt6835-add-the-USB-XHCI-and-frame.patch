@@ -1,7 +1,7 @@
 From 567eaa076db490ed3ed069cfe27c046ff5a5ab93 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 083/307] arm64: dts: mediatek: mt6835: add the USB XHCI and
+Subject: [PATCH 083/315] arm64: dts: mediatek: mt6835: add the USB XHCI and
  frame counter clocks
 
 The controller needs the frame counter clock in device mode too: with

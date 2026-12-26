@@ -1,7 +1,7 @@
 From 8975f8d3577fe329e80e2547f8806de4b1cc18f7 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 23 Dec 2026 15:12:50 -0500
-Subject: [PATCH 295/307] arm64: configs: xt2575: enable uinput
+Subject: [PATCH 295/315] arm64: configs: xt2575: enable uinput
 
 Input devices created from user space, for a daemon that turns a long
 press on the touchscreen into a right click (KWin leaves long presses to

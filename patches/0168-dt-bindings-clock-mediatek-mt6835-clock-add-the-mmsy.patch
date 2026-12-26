@@ -1,7 +1,7 @@
 From db5f9aab4c2e52eb8f056801966a81f21f64a7c5 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 168/307] dt-bindings: clock: mediatek,mt6835-clock: add the
+Subject: [PATCH 168/315] dt-bindings: clock: mediatek,mt6835-clock: add the
  mmsys gates
 
 The display subsystem's clock gates in the mmsys (dispsys_config) block: three gate registers covering the display engines, the DSI clock domain and the display bus.

@@ -1,7 +1,7 @@
 From 750d71ca71ddc9b6e1d7a7186a109726bc95165f Mon Sep 17 00:00:00 2001
 From: AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>
 Date: Sun, 13 Dec 2026 00:13:11 -0500
-Subject: [PATCH 038/307] drm/mediatek: mtk_dsi: Enable PM Runtime on probe
+Subject: [PATCH 038/315] drm/mediatek: mtk_dsi: Enable PM Runtime on probe
 
 Enable PM Runtime at the end of mtk_dsi_probe() so that the
 mediatek-drm mtk_ddp_comp_power_on() function is able to do

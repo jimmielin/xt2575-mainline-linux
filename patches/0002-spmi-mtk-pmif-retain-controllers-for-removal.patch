@@ -1,7 +1,7 @@
 From 60ebb820cb60a140f553a4f7e57fa99f53e95578 Mon Sep 17 00:00:00 2001
 From: Avi Weiss <thnkslprpt@gmail.com>
 Date: Wed, 28 Oct 2026 11:48:48 +0200
-Subject: [PATCH 002/307] spmi: mtk-pmif: retain controllers for removal
+Subject: [PATCH 002/315] spmi: mtk-pmif: retain controllers for removal
 
 mtk_spmi_bus_probe() stores each controller in its private pmif_bus
 rather than the parent arb->bus[] entry passed by the caller.

@@ -1,7 +1,7 @@
 From 4f60f559ff33537c6d575e074afcee0043a82951 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 231/307] ASoC: mediatek: add the MT6835 audio front end driver
+Subject: [PATCH 231/315] ASoC: mediatek: add the MT6835 audio front end driver
 
 The MT6835 (Dimensity 6300) AFE is a close relative of the MT8192 one:
 the memory interfaces, interrupts and the ADDA interface share register

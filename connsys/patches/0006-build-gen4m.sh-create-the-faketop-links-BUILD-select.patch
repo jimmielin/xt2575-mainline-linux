@@ -1,7 +1,7 @@
 From 860f98af487d16871be8060ffb3e29644a48761e Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Sun, 13 Dec 2026 00:21:09 -0500
-Subject: [PATCH 06/11] build-gen4m.sh: create the faketop links; BUILD selects
+Subject: [PATCH 06/12] build-gen4m.sh: create the faketop links; BUILD selects
  the kernel build directory
 
 gen4m's Kbuild looks for the WMT and Wi-Fi adaptor headers under the

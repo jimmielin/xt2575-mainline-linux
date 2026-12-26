@@ -1,7 +1,7 @@
 From 5c331c27b4c84a39a3a4b50166592a6eb682afcc Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 054/307] arm64: configs: xt2575: enable debugfs and watchdog
+Subject: [PATCH 054/315] arm64: configs: xt2575: enable debugfs and watchdog
  sysfs
 
 ---

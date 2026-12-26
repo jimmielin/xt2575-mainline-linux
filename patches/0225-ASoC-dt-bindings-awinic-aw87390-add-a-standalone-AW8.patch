@@ -1,7 +1,7 @@
 From 5773cdc64ac33591c0c6876553b507e3a2b818a8 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 225/307] ASoC: dt-bindings: awinic,aw87390: add a standalone
+Subject: [PATCH 225/315] ASoC: dt-bindings: awinic,aw87390: add a standalone
  AW87391 and firmware-name
 
 The AW87391 can be driven by an ACF file exactly like the AW87390, not

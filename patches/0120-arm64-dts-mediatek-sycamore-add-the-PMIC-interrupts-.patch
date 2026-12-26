@@ -1,7 +1,7 @@
 From da583a0c16f62b7dfb611a42a91e08896c3e4de0 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 120/307] arm64: dts: mediatek: sycamore: add the PMIC
+Subject: [PATCH 120/315] arm64: dts: mediatek: sycamore: add the PMIC
  interrupts and keys
 
 Power and volume-down (the PMIC's home key input), with press and release interrupts.

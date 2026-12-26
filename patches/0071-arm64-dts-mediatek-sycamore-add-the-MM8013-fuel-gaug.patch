@@ -1,7 +1,7 @@
 From 5f0465db6b95729761dc4b74ff327aa5db1b0fb4 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 071/307] arm64: dts: mediatek: sycamore: add the MM8013 fuel
+Subject: [PATCH 071/315] arm64: dts: mediatek: sycamore: add the MM8013 fuel
  gauge
 
 ---

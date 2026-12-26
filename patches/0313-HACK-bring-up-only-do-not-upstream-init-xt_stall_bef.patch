@@ -1,7 +1,7 @@
-From cfec8de003ac204204d50453e2b38f98a71d7c7a Mon Sep 17 00:00:00 2001
+From e0b98e76653002c4767dd5f6b3a1d279b5fe7d93 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 305/307] HACK (bring-up only, do not upstream): init:
+Subject: [PATCH 313/315] HACK (bring-up only, do not upstream): init:
  xt_stall_before= busy-waits before a chosen initcall
 
 A diagnostic for faults that strike early in boot without leaving a log:

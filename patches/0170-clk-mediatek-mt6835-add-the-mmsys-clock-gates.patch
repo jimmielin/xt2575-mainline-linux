@@ -1,7 +1,7 @@
 From eaaa9a2be4cbbcee99a0208234807b843718fa4e Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 170/307] clk: mediatek: mt6835: add the mmsys clock gates
+Subject: [PATCH 170/315] clk: mediatek: mt6835: add the mmsys clock gates
 
 42 gates in three registers, instantiated by the mmsys driver as for MT8186. The APB bus and HRT urgent gates serve mmsys as a whole and the display path does not start without them; their registers reset with the DISP power domain, so the domain enables them as subsys clocks instead of the clock framework keeping them critical.
 ---

@@ -1,7 +1,7 @@
 From 76bcda4e15f9497553412b0642db7c0cb8a10856 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 213/307] clk: mediatek: mt6835: add the mdpsys clock gates
+Subject: [PATCH 213/315] clk: mediatek: mt6835: add the mdpsys clock gates
 
 Add the multimedia data path clock gates, from the vendor driver. The
 SMI gate among them is needed by the DISP power domain: the data path's

@@ -1,7 +1,7 @@
 From 50e5d47eb8ca5639e5cbf7c95f4b6246b2effb01 Mon Sep 17 00:00:00 2001
 From: AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>
 Date: Sun, 13 Dec 2026 00:13:10 -0500
-Subject: [PATCH 030/307] dt-bindings: display: mediatek: dsi: Document MT8189
+Subject: [PATCH 030/315] dt-bindings: display: mediatek: dsi: Document MT8189
  and MT8196
 
 Add compatible strings for MT8189 and MT8196 SoCs.

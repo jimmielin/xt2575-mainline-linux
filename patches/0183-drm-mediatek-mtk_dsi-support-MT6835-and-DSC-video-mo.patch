@@ -1,7 +1,7 @@
 From 95959648a7855a5eda8be06bb115780654f13ccb Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 183/307] drm/mediatek: mtk_dsi: support MT6835 and DSC
+Subject: [PATCH 183/315] drm/mediatek: mtk_dsi: support MT6835 and DSC
  video-mode panels
 
 - keep the rate-control parameters a DSC panel fills in itself (its decoder may not take them from the PPS), and otherwise pick the RC table by DSC version;

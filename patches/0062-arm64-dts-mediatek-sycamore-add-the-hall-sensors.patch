@@ -1,7 +1,7 @@
 From 579d150049c3e79ddf4b6719ed046cc7f184391e Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 062/307] arm64: dts: mediatek: sycamore: add the hall sensors
+Subject: [PATCH 062/315] arm64: dts: mediatek: sycamore: add the hall sensors
 
 Two hall-effect sensors on GPIO15 and GPIO18 (active low), as gpio-keys
 switches. Which one tracks the cover and which the keyboard dock is not

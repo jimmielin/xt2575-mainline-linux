@@ -1,7 +1,7 @@
 From 01ec36710ed0408f218cda5b4664e80082b340f1 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 055/307] dt-bindings: clock: add MediaTek MT6835 system clock
+Subject: [PATCH 055/315] dt-bindings: clock: add MediaTek MT6835 system clock
  controllers
 
 Describe the MT6835 apmixedsys (PLLs), topckgen and vlpckgen (dividers

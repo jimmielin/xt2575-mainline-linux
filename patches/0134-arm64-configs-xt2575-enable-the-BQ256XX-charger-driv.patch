@@ -1,7 +1,7 @@
 From c1c30626ce6c41944d3466f78c3a7f0a75d367d5 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 134/307] arm64: configs: xt2575: enable the BQ256XX charger
+Subject: [PATCH 134/315] arm64: configs: xt2575: enable the BQ256XX charger
  driver
 
 ---

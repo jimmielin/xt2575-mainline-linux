@@ -1,7 +1,7 @@
 From 8ab7a41f3834f8ffba69bc33fbfe500fc17f97ab Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 117/307] dt-bindings: input: mediatek,pmic-keys: add MT6377
+Subject: [PATCH 117/315] dt-bindings: input: mediatek,pmic-keys: add MT6377
 
 The MT6377 core does not pass the key interrupts to the keys device as resources, so for it they are described on the keys node. Also describe the MT6377 as an interrupt controller with a keys child.
 ---

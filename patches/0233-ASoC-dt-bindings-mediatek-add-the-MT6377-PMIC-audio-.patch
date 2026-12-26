@@ -1,7 +1,7 @@
 From 99fae6723ff97e1d1556837d87d782945d503f07 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 233/307] ASoC: dt-bindings: mediatek: add the MT6377 PMIC
+Subject: [PATCH 233/315] ASoC: dt-bindings: mediatek: add the MT6377 PMIC
  audio codec
 
 The MT6377 PMIC has an audio codec with the analog design of the MT6359:

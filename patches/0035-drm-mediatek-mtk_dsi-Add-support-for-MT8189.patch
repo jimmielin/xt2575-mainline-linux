@@ -1,7 +1,7 @@
 From 1d5c500648cd74bbf10b2e44419057b7013677ff Mon Sep 17 00:00:00 2001
 From: AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>
 Date: Sun, 13 Dec 2026 00:13:11 -0500
-Subject: [PATCH 035/307] drm/mediatek: mtk_dsi: Add support for MT8189
+Subject: [PATCH 035/315] drm/mediatek: mtk_dsi: Add support for MT8189
 
 Add support for the DSI IP found in the MT8189 SoC: this one is
 similar to the IPs found in the most recent already supported SoCs

@@ -1,7 +1,7 @@
 From a5b832afb4d7e91a8b139d2e26f76bb5bf7469ad Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 247/307] rtc: mt6397: support the alarm on MT6377
+Subject: [PATCH 247/315] rtc: mt6397: support the alarm on MT6377
 
 With the RTC clocks ungated around writes, the MT6377 RTC no longer needs
 to be limited to reading and setting the time. Ungate them around every

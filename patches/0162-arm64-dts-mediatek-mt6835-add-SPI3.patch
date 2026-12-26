@@ -1,7 +1,7 @@
 From 266d194f8a76c6e29b4c0c277fcaac7524b128a0 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 162/307] arm64: dts: mediatek: mt6835: add SPI3
+Subject: [PATCH 162/315] arm64: dts: mediatek: mt6835: add SPI3
 
 SPI3 is the controller wired to the touchscreen on MT6835 tablets. Its
 clock parent is univpll_d6_d2 (208 MHz) through spi_sel.

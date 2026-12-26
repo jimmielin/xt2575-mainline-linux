@@ -1,7 +1,7 @@
 From cf4d392fd79c54b4bce794cfc3d63dde3912c9d9 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 157/307] clk: mediatek: mux: only bypass a running mux while
+Subject: [PATCH 157/315] clk: mediatek: mux: only bypass a running mux while
  its parent PLL relocks
 
 mtk_clk_mux_notifier_cb() parks the mux on its bypass parent before a

@@ -1,7 +1,7 @@
 From 533b3b80f40b42d3064e9f1dbedc51afdee5acf4 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 282/307] usb: typec: tcpci: optionally keep both CC pins
+Subject: [PATCH 282/315] usb: typec: tcpci: optionally keep both CC pins
  terminated once attached
 
 Once attached, tcpci_set_polarity() opens the unused CC pin. The

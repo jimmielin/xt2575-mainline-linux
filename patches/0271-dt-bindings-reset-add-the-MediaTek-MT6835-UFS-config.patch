@@ -1,7 +1,7 @@
 From 911c1e174533452c497ea0e24b400ced0775ce39 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 271/307] dt-bindings: reset: add the MediaTek MT6835 UFS
+Subject: [PATCH 271/315] dt-bindings: reset: add the MediaTek MT6835 UFS
  configuration resets
 
 MT6835 keeps the software resets of its UFS host in two configuration

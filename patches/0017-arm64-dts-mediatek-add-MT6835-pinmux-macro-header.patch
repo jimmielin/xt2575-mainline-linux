@@ -1,7 +1,7 @@
 From 535fb82af0add04d6ae046b3084a2891e98f32b7 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:10:54 -0500
-Subject: [PATCH 017/307] arm64: dts: mediatek: add MT6835 pinmux macro header
+Subject: [PATCH 017/315] arm64: dts: mediatek: add MT6835 pinmux macro header
 
 Add pinmux macro definitions for the MediaTek MT6835 pin controller
 alongside the MediaTek DTS files, from MediaTek's downstream

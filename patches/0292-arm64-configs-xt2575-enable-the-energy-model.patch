@@ -1,7 +1,7 @@
 From f2bbe30fc3b0ae810fbd1c04b889a13357709f05 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Fri, 18 Dec 2026 16:57:01 -0500
-Subject: [PATCH 292/307] arm64: configs: xt2575: enable the energy model
+Subject: [PATCH 292/315] arm64: configs: xt2575: enable the energy model
 
 The MT6835 cpufreq-hw domains publish a power value for each OPP, and
 mediatek-cpufreq-hw registers an energy model from it when

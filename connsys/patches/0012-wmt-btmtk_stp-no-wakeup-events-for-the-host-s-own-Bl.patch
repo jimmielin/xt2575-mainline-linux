@@ -1,0 +1,218 @@
+From f9dc86080a6416cf0e87993392e443332f994898 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Sat, 26 Dec 2026 11:35:16 -0500
+Subject: [PATCH 12/12] wmt, btmtk_stp: no wakeup events for the host's own
+ Bluetooth traffic
+
+With Bluetooth running, every suspend that KDE's PowerDevil asked for
+(power key, idle timeout) ended at once with "Freezing user space
+processes aborted" and EBUSY, and Plasma reconnected Wi-Fi.
+
+PowerDevil saves /sys/power/wakeup_count before it asks logind to
+suspend, so any wakeup event the kernel counts after that aborts the
+suspend. The Bluetooth core prepares a suspend with HCI commands
+(PM_SUSPEND_PREPARE). Each one wakes the chip, which takes the STP power
+save core's wake lock "MT662x" (a wakeup source through osal_wake_lock()),
+and each answer was reported by btmtk_stp with __pm_wakeup_event(). One
+attempt counted 12 and 6 events. Suspends that don't save the count
+(rtcwake, systemctl suspend) were never affected, and Wi-Fi alone does
+not use STP.
+
+Don't report received packets in btmtk_stp, as mainline's HCI transport
+drivers don't. Give OSAL_WAKE_LOCK a no_wakeup_source switch that leaves
+it as its owner's held/not held flag, and set it for the STP power save
+lock. osal_wake_lock_count() now returns the lock's own flag. The
+function on/off lock "wmtFuncCtrl" stays a wakeup source.
+
+Tested on kernel #167 with Bluetooth powered and a bonded LE keyboard:
+before, 3 of 3 suspends with a saved wakeup count abort (and 2 of 2
+sleep with Bluetooth powered off); after, 3 of 3 sleep 15 s, one suspend
+through PowerDevil sleeps 75 s, the CONNSYS sleep counters cover the
+whole time, and discovery finds devices afterwards.
+
+Assisted-by: Claude
+---
+ bt/btmtk_stp.c                       | 20 ++++++++++----------
+ wmt/common_main/core/psm_core.c      |  9 +++++++++
+ wmt/common_main/linux/include/osal.h | 12 ++++++++++++
+ wmt/common_main/linux/osal.c         | 26 ++++++++++++++++++--------
+ 4 files changed, 49 insertions(+), 18 deletions(-)
+
+diff --git a/bt/btmtk_stp.c b/bt/btmtk_stp.c
+index 3077252..b445496 100644
+--- a/bt/btmtk_stp.c
++++ b/bt/btmtk_stp.c
+@@ -19,7 +19,6 @@
+ #include <linux/if_ether.h>
+ #include <linux/kernel.h>
+ #include <linux/module.h>
+-#include <linux/pm_wakeup.h>
+ #include <linux/skbuff.h>
+ #include <linux/slab.h>
+ #include <linux/workqueue.h>
+@@ -51,7 +50,6 @@ struct btmtk_stp {
+ 	struct work_struct rx_work;
+ 	struct work_struct tx_work;
+ 	struct sk_buff_head txq;
+-	struct wakeup_source *ws;
+ 	unsigned long flags;
+ 	/* H:4 reassembly, only touched by rx_work */
+ 	struct sk_buff *rx_skb;
+@@ -258,8 +256,14 @@ static VOID btmtk_stp_event_cb(VOID)
+ {
+ 	struct btmtk_stp *bt = btmtk_stp;
+ 
+-	/* Keep the system awake until the stack has seen the packet. */
+-	__pm_wakeup_event(bt->ws, 100);
++	/*
++	 * No wakeup event is reported here. Received packets are mostly the
++	 * answers to what the host sent, including the commands the Bluetooth
++	 * core sends to prepare a system suspend; counted as wakeup events
++	 * they abort every suspend whose caller saved /sys/power/wakeup_count
++	 * first, as KDE's PowerDevil does. Mainline's HCI transport drivers
++	 * don't report received packets either.
++	 */
+ 	queue_work(bt->wq, &bt->rx_work);
+ }
+ 
+@@ -408,12 +412,10 @@ static int __init btmtk_stp_init(void)
+ 	INIT_WORK(&bt->tx_work, btmtk_stp_tx_work);
+ 	skb_queue_head_init(&bt->txq);
+ 
+-	/* NULL without CONFIG_PM_SLEEP; the wakeup functions accept that. */
+-	bt->ws = wakeup_source_register(NULL, "btmtk_stp");
+ 	/* Not ordered: a sender waiting for STP must not hold up reception. */
+ 	bt->wq = alloc_workqueue("btmtk_stp", WQ_HIGHPRI | WQ_UNBOUND, 0);
+ 	if (!bt->wq)
+-		goto err_ws;
++		goto err_bt;
+ 	hdev = hci_alloc_dev();
+ 	if (!hdev)
+ 		goto err_wq;
+@@ -447,8 +449,7 @@ err_hdev:
+ 	hci_free_dev(hdev);
+ err_wq:
+ 	destroy_workqueue(bt->wq);
+-err_ws:
+-	wakeup_source_unregister(bt->ws);
++err_bt:
+ 	kfree(bt);
+ 	return ret;
+ }
+@@ -460,7 +461,6 @@ static void __exit btmtk_stp_exit(void)
+ 	hci_unregister_dev(bt->hdev);
+ 	hci_free_dev(bt->hdev);
+ 	destroy_workqueue(bt->wq);
+-	wakeup_source_unregister(bt->ws);
+ 	kfree(bt);
+ }
+ 
+diff --git a/wmt/common_main/core/psm_core.c b/wmt/common_main/core/psm_core.c
+index f4f7700..34a4ba1 100644
+--- a/wmt/common_main/core/psm_core.c
++++ b/wmt/common_main/core/psm_core.c
+@@ -1975,6 +1975,15 @@ MTKSTP_PSM_T *stp_psm_init(VOID)
+ 
+ 	osal_memcpy(stp_psm->wake_lock.name, "MT662x", 6);
+ 	stp_psm->wake_lock.init_flag = 0;
++	/*
++	 * Held whenever the chip is awake, which every packet the host sends
++	 * makes it: Bluetooth's own preparation for a system suspend (the HCI
++	 * commands that stop scanning and disconnect) took it a dozen times,
++	 * and as a wakeup source it aborted every suspend that PowerDevil
++	 * asked for ("Freezing user space processes aborted", EBUSY) from the
++	 * day Bluetooth was running. Keep it as this state machine's flag only.
++	 */
++	stp_psm->wake_lock.no_wakeup_source = 1;
+ 	osal_wake_lock_init(&stp_psm->wake_lock);
+ 	osal_event_init(&stp_psm->STPd_event);
+ 	RB_INIT(&stp_psm->rFreeOpQ, STP_OP_BUF_SIZE);
+diff --git a/wmt/common_main/linux/include/osal.h b/wmt/common_main/linux/include/osal.h
+index fd067fb..fc39e6c 100644
+--- a/wmt/common_main/linux/include/osal.h
++++ b/wmt/common_main/linux/include/osal.h
+@@ -239,6 +239,18 @@ typedef struct _OSAL_WAKE_LOCK_ {
+ 	struct wakeup_source *wake_lock;
+ 	UINT8 name[MAX_WAKE_LOCK_NAME_LEN];
+ 	INT32 init_flag;
++	/*
++	 * Set by the owner before osal_wake_lock_init(): the lock is only the
++	 * owner's own held/not held flag (osal_wake_lock_count()) and no system
++	 * wakeup source is registered for it. For locks that are taken as a
++	 * consequence of what the host itself sends, system suspend included:
++	 * every time a wakeup source is taken, the kernel counts a wakeup
++	 * event, and a suspend whose caller saved /sys/power/wakeup_count
++	 * first (KDE's PowerDevil does) is aborted by any event counted after
++	 * that.
++	 */
++	INT32 no_wakeup_source;
++	atomic_t held;
+ } OSAL_WAKE_LOCK, *P_OSAL_WAKE_LOCK;
+ #if 1
+ typedef struct _OSAL_BIT_OP_VAR_ {
+diff --git a/wmt/common_main/linux/osal.c b/wmt/common_main/linux/osal.c
+index a19fd05..b63e9aa 100644
+--- a/wmt/common_main/linux/osal.c
++++ b/wmt/common_main/linux/osal.c
+@@ -1235,10 +1235,14 @@ INT32 osal_wake_lock_init(P_OSAL_WAKE_LOCK pLock)
+ 		return -1;
+ 
+ 	if (pLock->init_flag == 0) {
++		atomic_set(&pLock->held, 0);
++		if (pLock->no_wakeup_source)
++			pLock->wake_lock = NULL;
++		else
+ #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 14, 149))
+-		pLock->wake_lock = wakeup_source_register(NULL, pLock->name);
++			pLock->wake_lock = wakeup_source_register(NULL, pLock->name);
+ #else
+-		pLock->wake_lock = wakeup_source_register(pLock->name);
++			pLock->wake_lock = wakeup_source_register(pLock->name);
+ #endif
+ 		pLock->init_flag = 1;
+ 	}
+@@ -1265,9 +1269,11 @@ INT32 osal_wake_lock(P_OSAL_WAKE_LOCK pLock)
+ 	if (!pLock)
+ 		return -1;
+ 
+-	if (pLock->init_flag == 1)
++	if (pLock->init_flag == 1) {
++		atomic_set(&pLock->held, 1);
++		/* NULL (no_wakeup_source, or no CONFIG_PM_SLEEP) is accepted. */
+ 		__pm_stay_awake(pLock->wake_lock);
+-	else
++	} else
+ 		pr_info("%s: wake_lock is not initialized!\n", __func__);
+ 
+ 	return 0;
+@@ -1278,9 +1284,10 @@ INT32 osal_wake_unlock(P_OSAL_WAKE_LOCK pLock)
+ 	if (!pLock)
+ 		return -1;
+ 
+-	if (pLock->init_flag == 1)
++	if (pLock->init_flag == 1) {
++		atomic_set(&pLock->held, 0);
+ 		__pm_relax(pLock->wake_lock);
+-	else
++	} else
+ 		pr_info("%s: wake_lock is not initialized!\n", __func__);
+ 
+ 	return 0;
+@@ -1294,9 +1301,12 @@ INT32 osal_wake_lock_count(P_OSAL_WAKE_LOCK pLock)
+ 	if (!pLock)
+ 		return -1;
+ 
+-	/* Without CONFIG_PM_SLEEP there is no wakeup source (NULL). */
++	/*
++	 * The lock's own flag, not the wakeup source's "active": a lock may
++	 * have no wakeup source (no_wakeup_source, or no CONFIG_PM_SLEEP).
++	 */
+ 	if (pLock->init_flag == 1)
+-		count = pLock->wake_lock ? pLock->wake_lock->active : 0;
++		count = atomic_read(&pLock->held);
+ 	else
+ 		pr_info("%s: wake_lock is not initialized!\n", __func__);
+ 
+-- 
+2.56.1
+

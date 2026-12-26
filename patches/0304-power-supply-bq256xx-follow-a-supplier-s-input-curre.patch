@@ -1,0 +1,143 @@
+From d9fea92c5d47974e0f5f647c5180e8a79c773198 Mon Sep 17 00:00:00 2001
+From: Haipeng Lin <jimmie.lin@gmail.com>
+Date: Fri, 25 Dec 2026 20:21:04 -0500
+Subject: [PATCH 304/315] power: supply: bq256xx: follow a supplier's input
+ current limit
+
+The charger sets its input current limit from its own input source
+detection, on D+/D- or the PSEL pin. That detection knows nothing about
+USB Type-C: a Type-C host port that advertises 1.5 A or 3 A on CC is
+still a standard downstream port on D+/D-, and gets 500 mA.
+
+If the charger has a supplier (power-supplies, typically the Type-C
+port) and the supplier states a maximum current, use that as the input
+current limit. The charger sets the limit again whenever it detects an
+input source, and interrupts when it has, so apply the supplier's limit
+both when the supplier changes and on the charger's interrupts while an
+input is present. When the supplier withdraws its limit, the detected
+one is no longer known: go back to 500 mA, which the next detection
+replaces.
+
+Without a supplier nothing changes.
+
+On the Moto Pad (2026) with a laptop port that advertises 1.5 A, the
+battery takes about 900 mA with the screen on. At 500 mA it lost about
+200 mA.
+---
+ drivers/power/supply/bq256xx_charger.c | 65 ++++++++++++++++++++++++++
+ 1 file changed, 65 insertions(+)
+
+diff --git a/drivers/power/supply/bq256xx_charger.c b/drivers/power/supply/bq256xx_charger.c
+index 62113f6ace89..6d5717875e9d 100644
+--- a/drivers/power/supply/bq256xx_charger.c
++++ b/drivers/power/supply/bq256xx_charger.c
+@@ -41,6 +41,7 @@
+ #define BQ256XX_IINDPM_MIN_uA		100000
+ #define BQ256XX_IINDPM_MAX_uA		3200000
+ #define BQ256XX_IINDPM_DEF_uA		2400000
++#define BQ256XX_IINDPM_USB_uA		500000
+ 
+ #define BQ256XX_TS_IGNORE		BIT(6)
+ #define BQ256XX_TS_IGNORE_SHIFT		6
+@@ -244,6 +245,7 @@ enum bq256xx_id {
+  * @state: device status and faults
+  * @watchdog_timer: watchdog timer value in milliseconds
+  * @otg_chg_config: charge enable to restore when the OTG boost stops
++ * @supplier_iindpm: input current limit taken from a supplier, 0 if none
+  */
+ struct bq256xx_device {
+ 	struct i2c_client *client;
+@@ -267,6 +269,7 @@ struct bq256xx_device {
+ 	struct bq256xx_state state;
+ 	int watchdog_timer;
+ 	bool otg_chg_config;
++	int supplier_iindpm;
+ };
+ 
+ /**
+@@ -1445,6 +1448,59 @@ static int bq256xx_extcon_init(struct bq256xx_device *bq)
+ 	return 0;
+ }
+ 
++/*
++ * A supplier, typically a USB Type-C port, may know how much current the
++ * input source offers. If it does, that replaces the limit the charger set
++ * from its own input source detection, which only looks at the USB data
++ * lines: a Type-C host port can offer 1.5 A or 3 A and is still detected as
++ * a standard downstream port, 500 mA.
++ *
++ * The charger sets its limit anew each time it detects an input source, so
++ * this runs when the supplier changes and again on the charger's interrupts
++ * while it has an input.
++ */
++static void bq256xx_follow_supplier(struct bq256xx_device *bq,
++				    struct power_supply *psy)
++{
++	union power_supply_propval val;
++	int iindpm;
++
++	mutex_lock(&bq->lock);
++
++	/* Fails without a supplier: the detected limit stands */
++	if (power_supply_get_property_from_supplier(psy,
++						    POWER_SUPPLY_PROP_CURRENT_MAX,
++						    &val))
++		goto out;
++
++	iindpm = val.intval;
++	if (iindpm <= 0) {
++		/*
++		 * The supplier states no limit, so the detected one stands.
++		 * If the supplier's limit replaced it earlier, the detected
++		 * one is lost: go back to what every USB source offers.
++		 */
++		if (!bq->supplier_iindpm)
++			goto out;
++
++		iindpm = BQ256XX_IINDPM_USB_uA;
++	}
++
++	if (!bq->chip_info->bq256xx_set_iindpm(bq, iindpm))
++		bq->supplier_iindpm = val.intval > 0 ? iindpm : 0;
++
++out:
++	mutex_unlock(&bq->lock);
++}
++
++static void bq256xx_external_power_changed(struct power_supply *psy)
++{
++	struct bq256xx_device *bq = power_supply_get_drvdata(psy);
++
++	bq256xx_follow_supplier(bq, psy);
++	power_supply_changed(psy);
++}
++
+ static irqreturn_t bq256xx_irq_handler_thread(int irq, void *private)
+ {
+ 	struct bq256xx_device *bq = private;
+@@ -1456,6 +1512,14 @@ static irqreturn_t bq256xx_irq_handler_thread(int irq, void *private)
+ 	if (ret < 0)
+ 		goto irq_out;
+ 
++	/*
++	 * The charger also interrupts when it has detected an input source,
++	 * which sets the input current limit again, whether or not the state
++	 * read here differs from the last one.
++	 */
++	if (state.online)
++		bq256xx_follow_supplier(bq, bq->charger);
++
+ 	changed = bq256xx_state_changed(bq, &state);
+ 	switch (changed) {
+ 	case CHANGED_NONE:
+@@ -1528,6 +1592,7 @@ static const struct power_supply_desc bq256xx_power_supply_desc = {
+ 	.get_property = bq256xx_get_charger_property,
+ 	.set_property = bq256xx_set_charger_property,
+ 	.property_is_writeable = bq256xx_property_is_writeable,
++	.external_power_changed = bq256xx_external_power_changed,
+ };
+ 
+ static struct power_supply_desc bq256xx_battery_desc = {
+-- 
+2.56.1
+

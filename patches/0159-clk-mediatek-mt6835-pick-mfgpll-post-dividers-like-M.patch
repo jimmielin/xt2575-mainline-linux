@@ -1,7 +1,7 @@
 From b0157202079d84140b3d1f44747e18c7f2fd57c2 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 159/307] clk: mediatek: mt6835: pick mfgpll post-dividers like
+Subject: [PATCH 159/315] clk: mediatek: mt6835: pick mfgpll post-dividers like
  MediaTek's GPU driver
 
 By default the PLL code picks the smallest post-divider that keeps the VCO above its minimum, so e.g. 790 MHz ran from a 1580 MHz VCO divided by 2. MediaTek's GPU driver divides by 4 from 475 to 950 MHz and by 2 only above, keeping the VCO well above its minimum. Use the same thresholds through a divider table.

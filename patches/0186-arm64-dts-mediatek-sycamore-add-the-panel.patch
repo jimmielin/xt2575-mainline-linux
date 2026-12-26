@@ -1,7 +1,7 @@
 From bfa5f43f3192a6dd5826c29a4e6e941ea310c747 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 186/307] arm64: dts: mediatek: sycamore: add the panel
+Subject: [PATCH 186/315] arm64: dts: mediatek: sycamore: add the panel
 
 The BOE/HX83102J panel on DSI0, mounted upside down, its TPS65132-compatible bias supply on i2c3 (switched by GPIO150/151, voltages left as the bootloader set them), reset on GPIO86, logic supply VIO18 and the PWM backlight.
 ---

@@ -1,7 +1,7 @@
 From c8a55a8bce708dccfd542379b99ddb37c184e057 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 133/307] arm64: dts: mediatek: sycamore: add the main charger
+Subject: [PATCH 133/315] arm64: dts: mediatek: sycamore: add the main charger
 
 Describe the SC89601D main charger on i2c3 with the bootloader's input
 limits (1.0 A, 4.5 V) and a battery node carrying the bootloader's

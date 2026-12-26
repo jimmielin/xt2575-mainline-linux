@@ -1,7 +1,7 @@
 From 932b91d20bae540b87d38cd724cc813a48c7a4a0 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Fri, 18 Dec 2026 17:41:30 -0500
-Subject: [PATCH 293/307] arm64: configs: xt2575: enable kexec
+Subject: [PATCH 293/315] arm64: configs: xt2575: enable kexec
 
 kexec_load and kexec_file_load, to boot another kernel from the running
 system. Taking all seven secondary CPUs offline with PSCI CPU_OFF and

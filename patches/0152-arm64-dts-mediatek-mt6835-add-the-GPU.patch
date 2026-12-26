@@ -1,7 +1,7 @@
 From b7ea708707833e76ef6fb7a81718781efefd2e90 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 152/307] arm64: dts: mediatek: mt6835: add the GPU
+Subject: [PATCH 152/315] arm64: dts: mediatek: mt6835: add the GPU
 
 Mali-G57 MC2 with its mfgcfg clock controller. The cores sit in MFG2 and
 MFG3 below MFG1 and MFG0.

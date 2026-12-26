@@ -1,7 +1,7 @@
 From ca03edf2d1480bb8fc59f53cb41cb05f9a4db776 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 093/307] arm64: dts: mediatek: mt6835: add LVTS thermal
+Subject: [PATCH 093/315] arm64: dts: mediatek: mt6835: add LVTS thermal
  sensors and zones
 
 Add the efuse (LVTS calibration cell at 0x1c0), the AP and MCU LVTS

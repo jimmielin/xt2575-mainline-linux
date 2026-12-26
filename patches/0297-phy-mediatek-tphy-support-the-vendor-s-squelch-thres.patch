@@ -1,7 +1,7 @@
 From 02aed2c70c690afb80935efca9b19f8605690ac5 Mon Sep 17 00:00:00 2001
 From: Matt Cabrices <961821+Mattcabrices@users.noreply.github.com>
 Date: Fri, 25 Dec 2026 14:39:39 -0500
-Subject: [PATCH 297/307] phy: mediatek: tphy: support the vendor's squelch
+Subject: [PATCH 297/315] phy: mediatek: tphy: support the vendor's squelch
  threshold and rev4 setting
 
 u2_phy_instance_init() sets the USB 2.0 squelch threshold to 2 for every

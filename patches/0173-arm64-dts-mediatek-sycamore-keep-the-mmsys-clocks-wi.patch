@@ -1,7 +1,7 @@
 From 78d55bdeeb3381599d82edefb762aa0fd88f5ad0 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 173/307] arm64: dts: mediatek: sycamore: keep the mmsys clocks
+Subject: [PATCH 173/315] arm64: dts: mediatek: sycamore: keep the mmsys clocks
  with the framebuffer
 
 The bootloader leaves every mmsys gate open and the panel keeps scanning out its buffer. Without a consumer, unused-clock cleanup would gate the display engines and blank the panel.

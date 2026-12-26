@@ -1,7 +1,7 @@
 From 9f43817330173d712afdaf71c1a4026b55ff3f42 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 045/307] soc: mediatek: keep LK's framebuffer out of the
+Subject: [PATCH 045/315] soc: mediatek: keep LK's framebuffer out of the
  linear map
 
 LK hands over a running framebuffer in ordinary reserved memory, which

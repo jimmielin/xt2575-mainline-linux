@@ -1,7 +1,7 @@
 From 1abadd375291c19644eae81935b774ee8fbba9aa Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 088/307] arm64: configs: xt2575: enable UFS storage
+Subject: [PATCH 088/315] arm64: configs: xt2575: enable UFS storage
 
 SCSI disk, GPT partitions, TI syscon resets and fixed regulators built in;
 the UFS host drivers as modules, loaded by hand during bring-up.

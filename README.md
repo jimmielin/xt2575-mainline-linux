@@ -37,7 +37,7 @@ your patch.
 
 | What | Where |
 |---|---|
-| Kernel tree | commit [`42f8bad04d3e`](https://github.com/jimmielin/linux/tree/42f8bad04d3e208a652621088b6f6c25a7588664) of `jimmielin/linux`, on top of `v7.4`, which this repository describes. The branch [`xt2575-mainline`](https://github.com/jimmielin/linux/tree/xt2575-mainline) is rebased and force-pushed, so it can be ahead of this commit |
+| Kernel tree | commit [`96ac02f92f0c`](https://github.com/jimmielin/linux/tree/96ac02f92f0c92c0814860269391f602511ab4c9) of `jimmielin/linux`, on top of `v7.4`, which this repository describes. The branch [`xt2575-mainline`](https://github.com/jimmielin/linux/tree/xt2575-mainline) is rebased and force-pushed, so it can be ahead of this commit |
 | The same series as patches | [`patches/`](patches/) (`git format-patch v7.4..xt2575-mainline`; apply with `git am --empty=keep`, since empty commits titled `==== xt2575: ... ====` divide the series into sections: upstream applied, sent, prepared, others' patches from the lists, carry, hacks) |
 | Boot image build | [`mkimages.sh`](mkimages.sh), [`dtbo/`](dtbo/), [`initramfs/`](initramfs/) |
 | U-Boot as a second stage (optional) | [`bootloader/`](bootloader/): U-Boot patches, image and `/boot` install scripts, `fastboot boot` helper |
@@ -69,7 +69,7 @@ applied on top of `allnoconfig` (`mkimages.sh` does this). The board DT is
 
 | In progress or not done | |
 |---|---|
-| USB-C and host mode | the WUSB3812 port controller works under TCPM as a sink (its modules are still loaded by hand); for host mode, the charger drops out of 5 V boost |
+| USB-C and host mode | the WUSB3812 port controller runs under TCPM as a sink, and the charger draws the 1.5 A or 3 A a Type-C source advertises. USB Power Delivery does not work yet (5 V only). Host mode has only been run by hand (boost converter and role switch), not through the port controller |
 | Not started | cameras, the 5G modem, ambient light and SAR sensors, the pen and keyboard accessories |
 
 The series ends with seven commits marked `HACK (bring-up only, do not

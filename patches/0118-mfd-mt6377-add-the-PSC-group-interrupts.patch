@@ -1,7 +1,7 @@
 From e92f144cf5a843f06a5968156278e9cd698778b3 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 118/307] mfd: mt6377: add the PSC group interrupts
+Subject: [PATCH 118/315] mfd: mt6377: add the PSC group interrupts
 
 Support the MT6377's power-supply-control interrupt group (power and
 home keys, low battery, charger detection) through regmap-irq, numbered

@@ -1,7 +1,7 @@
 From 5925da411304e85e843376d0725d9ca636242abf Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Mon, 21 Dec 2026 21:44:30 -0500
-Subject: [PATCH 09/11] btmtk_stp: Bluetooth HCI driver over WMT/STP, for BlueZ
+Subject: [PATCH 09/12] btmtk_stp: Bluetooth HCI driver over WMT/STP, for BlueZ
 
 The Bluetooth firmware speaks H:4 HCI on an STP channel. Android's driver
 hands that to user space as /dev/stpbt; this one registers an hci_dev with

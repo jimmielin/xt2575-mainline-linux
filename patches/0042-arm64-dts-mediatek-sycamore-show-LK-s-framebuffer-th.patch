@@ -1,7 +1,7 @@
 From ae16c9c6d7cf7c2a1b84afb8b3be832e96c1e4ca Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 042/307] arm64: dts: mediatek: sycamore: show LK's framebuffer
+Subject: [PATCH 042/315] arm64: dts: mediatek: sycamore: show LK's framebuffer
  through simple-framebuffer
 
 Bring-up only: until the display pipeline is described, the panel is

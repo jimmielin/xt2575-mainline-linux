@@ -1,7 +1,7 @@
 From d34d9901f68e28fb04565f43d99eadb65973d6f8 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 127/307] dt-bindings: mfd: mediatek,mt6377: add the efuse
+Subject: [PATCH 127/315] dt-bindings: mfd: mediatek,mt6377: add the efuse
 
 The MT6377 efuse (OTP memory) holds factory calibration data, among it
 the trims of the PMIC's internal temperature sensors. Describe it as an

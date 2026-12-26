@@ -1,7 +1,7 @@
 From eeb4d1a7e8b4f64018d01705aed52f6103d02e5b Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 188/307] drm/mediatek: mtk_dsi: start in command mode after
+Subject: [PATCH 188/315] drm/mediatek: mtk_dsi: start in command mode after
  power on
 
 A bootloader may hand over DSI streaming video. The engine reset in mtk_dsi_poweron() keeps the mode register, so the panel's first command (sent in prepare, before the video stream starts) found MODE_CTRL in video mode, stopped a stream that was not running and waited in vain for its frame-done interrupt. Stop the controller and select command mode right after the reset.

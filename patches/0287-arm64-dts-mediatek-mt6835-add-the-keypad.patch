@@ -1,7 +1,7 @@
 From 3e521f807b5efb85ad33941b53a1d2e1bad9d6ac Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 287/307] arm64: dts: mediatek: mt6835: add the keypad
+Subject: [PATCH 287/315] arm64: dts: mediatek: mt6835: add the keypad
 
 The keypad controller scans the KPROW/KPCOL matrix on its 26 MHz clock
 and interrupts on every key change.

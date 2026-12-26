@@ -1,7 +1,7 @@
 From 6f83f4bc16683d61b4662a384cd39d6cffccc07a Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 179/307] soc: mediatek: mutex: add MT6835
+Subject: [PATCH 179/315] soc: mediatek: mutex: add MT6835
 
 Register layout and start/end-of-frame encoding as on MT8186; the module bits are MT6835's own.
 ---

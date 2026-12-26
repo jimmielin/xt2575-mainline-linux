@@ -1,7 +1,7 @@
 From fde1c1cebeb14b9e5538a1f99c587083eff04a10 Mon Sep 17 00:00:00 2001
 From: AngeloGioacchino Del Regno <angelogioacchino.delregno@collabora.com>
 Date: Sun, 13 Dec 2026 00:13:11 -0500
-Subject: [PATCH 033/307] drm/mediatek: mtk_dsi: Transfer register offsets to
+Subject: [PATCH 033/315] drm/mediatek: mtk_dsi: Transfer register offsets to
  per-SoC const
 
 As of now, the all of the supported SoCs have small differences in

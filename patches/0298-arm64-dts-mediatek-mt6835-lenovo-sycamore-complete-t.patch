@@ -1,7 +1,7 @@
 From 665a15bb77676730bc34bf80993894c6843181dc Mon Sep 17 00:00:00 2001
 From: Matt Cabrices <961821+Mattcabrices@users.noreply.github.com>
 Date: Fri, 25 Dec 2026 14:39:39 -0500
-Subject: [PATCH 298/307] arm64: dts: mediatek: mt6835-lenovo-sycamore:
+Subject: [PATCH 298/315] arm64: dts: mediatek: mt6835-lenovo-sycamore:
  complete the USB PHY tuning
 
 The vendor device tree sets rx-sqth 5, rev4 1 and rev6 3 besides the three

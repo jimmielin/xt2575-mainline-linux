@@ -1,7 +1,7 @@
 From b16fba89d78298dd1092051bc5bea4e760d6f3c4 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 178/307] soc: mediatek: mmsys: add the MT6835 display routes
+Subject: [PATCH 178/315] soc: mediatek: mmsys: add the MT6835 display routes
 
 OVL1_2L blends into OVL0's background input, OVL0 reaches RDMA0 in direct link through the PQ selectors, RDMA0 feeds C3D0 through the sharpness stage's mux, and DSC sits between the PQ output and DSI0. The values are those of MediaTek's driver; the bootloader leaves exactly these in the registers.
 ---

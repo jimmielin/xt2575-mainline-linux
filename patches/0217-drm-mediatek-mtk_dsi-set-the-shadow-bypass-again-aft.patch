@@ -1,7 +1,7 @@
 From 09ee7760b3c8bf9943411f5ee479cfc3775050b4 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 217/307] drm/mediatek: mtk_dsi: set the shadow bypass again
+Subject: [PATCH 217/315] drm/mediatek: mtk_dsi: set the shadow bypass again
  after the engine reset
 
 The bypass is written before the engine reset, and the reset may clear

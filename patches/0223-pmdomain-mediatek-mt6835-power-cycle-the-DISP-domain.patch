@@ -1,7 +1,7 @@
 From 929b9466a4ad40e4baa04b58944b1edf43a3413d Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 223/307] pmdomain: mediatek: mt6835: power-cycle the DISP
+Subject: [PATCH 223/315] pmdomain: mediatek: mt6835: power-cycle the DISP
  domain at probe
 
 The bootloader leaves the display larbs untranslated (it scans out by

@@ -1,7 +1,7 @@
 From b08f64bbda29177c744a09025de44c099882429a Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 119/307] Input: mtk-pmic-keys - add MT6377 support
+Subject: [PATCH 119/315] Input: mtk-pmic-keys - add MT6377 support
 
 The MT6377 key registers follow the MT6359 layout at its own addresses (debounced state in TOPSTATUS 0x22, interrupt enables in PSC_TOP_INT_CON0 0x90f). Its core is an SPMI device without MT6397 driver data, so take the regmap from the parent device. Long-press reset stays as the bootloader configured it: without a reset register the setup is skipped.
 ---

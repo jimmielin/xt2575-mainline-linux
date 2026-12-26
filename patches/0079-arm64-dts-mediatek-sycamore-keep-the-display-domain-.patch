@@ -1,7 +1,7 @@
 From acb1b7f73b65a597aff8b895c83bfd0d63ba318f Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 079/307] arm64: dts: mediatek: sycamore: keep the display
+Subject: [PATCH 079/315] arm64: dts: mediatek: sycamore: keep the display
  domain on for the framebuffer
 
 The panel scans out of the bootloader's framebuffer, which needs the disp

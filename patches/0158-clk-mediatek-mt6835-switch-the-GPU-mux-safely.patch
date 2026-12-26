@@ -1,7 +1,7 @@
 From 8cec53eb1fee99b486e0c2e481f2e8293296de94 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 158/307] clk: mediatek: mt6835: switch the GPU mux safely
+Subject: [PATCH 158/315] clk: mediatek: mt6835: switch the GPU mux safely
 
 mfg_pll_sel selects between the GPU reference clock and mfgpll. It is
 glitch-free and changes parent only while both parents run, which

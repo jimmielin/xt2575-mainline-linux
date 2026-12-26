@@ -1,7 +1,7 @@
 From 1aa12e561222129549cf5c0d4ae4b473081efee6 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 046/307] arm64: configs: xt2575: enable LK framebuffer no-map
+Subject: [PATCH 046/315] arm64: configs: xt2575: enable LK framebuffer no-map
  and /dev/fb*
 
 ---

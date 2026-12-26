@@ -1,7 +1,7 @@
 From 102519464ff23630123a947a4f787890c0501880 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 184/307] drm/mediatek: add MT6835
+Subject: [PATCH 184/315] drm/mediatek: add MT6835
 
 Main path OVL1_2L -> OVL0 -> RDMA0 -> C3D0 -> COLOR0 -> CCORR0 -> AAL0 -> GAMMA0 -> POSTMASK0 -> DITHER0 -> DSC0 -> DSI0 -> PWM0, and the compatibles without an older fallback. The backlight PWM ends the path as on MT8173 and MT2712: its registers are double-buffered and only take effect at the mutex's start of frame, so it has to be a mutex module.
 ---

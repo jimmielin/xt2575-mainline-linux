@@ -1,7 +1,7 @@
 From 971ac7a4ad53a2f351884d44d3a4160087e09171 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 268/307] dt-bindings: display: mediatek: add the MT6835 C3D
+Subject: [PATCH 268/315] dt-bindings: display: mediatek: add the MT6835 C3D
 
 C3D is a 3D colour lookup stage on the main display path of MT6835.
 ---

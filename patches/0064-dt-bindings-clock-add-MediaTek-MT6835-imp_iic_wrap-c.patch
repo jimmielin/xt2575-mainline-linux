@@ -1,7 +1,7 @@
 From d8486ff6ecc2c6c5bb637a23af865e0c9ddd6065 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 064/307] dt-bindings: clock: add MediaTek MT6835 imp_iic_wrap
+Subject: [PATCH 064/315] dt-bindings: clock: add MediaTek MT6835 imp_iic_wrap
  clock controllers
 
 The imp_iic_wrap blocks hold the I2C bus clock gates, one block per

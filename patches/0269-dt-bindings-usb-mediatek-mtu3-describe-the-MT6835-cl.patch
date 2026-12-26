@@ -1,7 +1,7 @@
 From 644583fb7de498030967439f2a9e364458ca878e Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 269/307] dt-bindings: usb: mediatek,mtu3: describe the MT6835
+Subject: [PATCH 269/315] dt-bindings: usb: mediatek,mtu3: describe the MT6835
  clocks
 
 MT6835 has no separate MCU and DMA bus clocks, so its clock list goes

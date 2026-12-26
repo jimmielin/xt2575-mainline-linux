@@ -1,7 +1,7 @@
 From 200d33457f701f3fc5b4471358ea6ce09c3175b6 Mon Sep 17 00:00:00 2001
 From: Venkat Yadlapati <venkat.yadlapati@yahoo.com>
 Date: Sun, 13 Dec 2026 10:23:53 +0530
-Subject: [PATCH 027/307] spmi: mtk-pmif: Acknowledge RCS interrupts in the
+Subject: [PATCH 027/315] spmi: mtk-pmif: Acknowledge RCS interrupts in the
  thread handler
 
 The RCS interrupt handler never acknowledges the bank of a slave whose

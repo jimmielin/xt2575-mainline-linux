@@ -1,7 +1,7 @@
 From 4d8659397b010697444774d5dc80b27e8f7fc823 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 270/307] dt-bindings: power: mediatek,power-controller: allow
+Subject: [PATCH 270/315] dt-bindings: power: mediatek,power-controller: allow
  post-init-providers
 
 Some of the bus protection blocks named in access-controllers are mere

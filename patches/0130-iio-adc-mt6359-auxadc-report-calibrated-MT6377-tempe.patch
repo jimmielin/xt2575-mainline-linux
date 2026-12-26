@@ -1,7 +1,7 @@
 From 41bdb186bcf3fec907944efc2084755e8f0d8651 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 130/307] iio: adc: mt6359-auxadc: report calibrated MT6377
+Subject: [PATCH 130/315] iio: adc: mt6359-auxadc: report calibrated MT6377
  temperatures
 
 The MT6377 die (chip) and VCORE/VPROC/VGPU buck temperature sensors are

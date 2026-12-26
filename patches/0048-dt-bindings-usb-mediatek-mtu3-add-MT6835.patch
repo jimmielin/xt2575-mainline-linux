@@ -1,7 +1,7 @@
 From c9aac5c42fb91e382b6c7f11f16b53688c476204 Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Wed, 16 Dec 2026 23:34:57 -0500
-Subject: [PATCH 048/307] dt-bindings: usb: mediatek,mtu3: add MT6835
+Subject: [PATCH 048/315] dt-bindings: usb: mediatek,mtu3: add MT6835
 
 MT6835 has one MTU3 dual-role controller with a high-speed-only USB 2.0
 port, compatible with the generic MTU3 driver.

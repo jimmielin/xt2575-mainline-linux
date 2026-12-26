@@ -1,7 +1,7 @@
 From 7dbcdd6359c5e0b13b6098040aa9e8d54d772a2c Mon Sep 17 00:00:00 2001
 From: Haipeng Lin <jimmie.lin@gmail.com>
 Date: Fri, 25 Dec 2026 19:26:11 -0500
-Subject: [PATCH 019/307] ==== xt2575: upstream, prepared (not sent) ====
+Subject: [PATCH 019/315] ==== xt2575: upstream, prepared (not sent) ====
 
 Section marker (empty commit). Our series prepared in b4/ branches but
 not sent yet, verbatim from those branches (without the b4 cover commit),
